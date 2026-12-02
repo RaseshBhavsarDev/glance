@@ -61,7 +61,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PLACEHOLDER_SET_BY_RELEASE_SCRIPT",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ3M0FBMTk1MERCNjdBOEUKUldTT2VyWU5sYUU2MTlKemI0WFlRNVlwdWRmcnhwSy9yOTh1NFVRMVE3UVZwWm93MkM1MGhmbVUK",
       "endpoints": [
         "https://github.com/RaseshBhavsarDev/glance/releases/latest/download/latest.json"
       ]
