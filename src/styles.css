@@ -844,9 +844,7 @@ b.hl { color: var(--hl); }
 .welcome-head { margin-bottom: 0; }
 .welcome h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
 .welcome-sub { font-size: 14px; }
-.logo-bg { fill: var(--card-bg); stroke: var(--card-border); stroke-width: 2; }
-.logo-arc { stroke: var(--accent); }
-.logo-dot { fill: var(--card-bg); stroke: var(--success); }
+.welcome-logo { flex: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25)); }
 .welcome-actions { display: flex; flex-direction: column; gap: 8px; margin-bottom: 0; }
 .welcome-action {
   height: 40px; padding: 0 16px; gap: 10px; border-radius: 10px; font-size: 14px;

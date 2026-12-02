@@ -51,10 +51,24 @@ export function Welcome() {
       <div className="welcome-inner">
         <div className="welcome-left">
           <header className="welcome-head">
-            <svg width="64" height="64" viewBox="0 0 100 100" aria-hidden="true">
-              <rect x="4" y="4" width="92" height="92" rx="24" className="logo-bg" />
-              <path d="M70 31 A24 24 0 1 0 75 53 L55 53" fill="none" className="logo-arc" strokeWidth="8.5" strokeLinecap="round" strokeLinejoin="round" />
-              <circle cx="55" cy="53" r="7.5" className="logo-dot" strokeWidth="5.5" />
+            <svg width="64" height="64" viewBox="100 100 824 824" aria-hidden="true" className="welcome-logo">
+              <defs><linearGradient id="glance-logo-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1D2028" /><stop offset="1" stopColor="#0E0F13" /></linearGradient></defs>
+              <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#glance-logo-bg)" />
+              <rect x="210" y="230" width="604" height="520" rx="56" fill="#191D26" stroke="#2E3546" strokeWidth="8" />
+              <path d="M210 330 H814" stroke="#2E3546" strokeWidth="8" />
+              <circle cx="268" cy="282" r="16" fill="#E5534B" /><circle cx="318" cy="282" r="16" fill="#E0A43A" /><circle cx="368" cy="282" r="16" fill="#3FB950" />
+              <rect x="250" y="368" width="524" height="74" fill="#E5534B" fillOpacity=".16" />
+              <path d="M272 405 H308" stroke="#E5534B" strokeWidth="12" strokeLinecap="round" />
+              <rect x="330" y="389" width="250" height="32" rx="16" fill="#E5534B" />
+              <rect x="250" y="456" width="524" height="74" fill="#3FB950" fillOpacity=".16" />
+              <path d="M272 493 H308 M290 475 V511" stroke="#3FB950" strokeWidth="12" strokeLinecap="round" />
+              <rect x="330" y="477" width="330" height="32" rx="16" fill="#3FB950" />
+              <rect x="250" y="544" width="524" height="74" fill="#3FB950" fillOpacity=".16" />
+              <path d="M272 581 H308 M290 563 V599" stroke="#3FB950" strokeWidth="12" strokeLinecap="round" />
+              <rect x="330" y="565" width="220" height="32" rx="16" fill="#3FB950" />
+              <rect x="330" y="653" width="180" height="32" rx="16" fill="#3A3F4B" />
+              <circle cx="720" cy="720" r="128" fill="#4C8DFF" stroke="#15171D" strokeWidth="26" />
+              <path d="M662.4 722.56 L707.2 766.08 L781.44 681.6" fill="none" stroke="#fff" strokeWidth="38.4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <div>
               <h1>Glance</h1>
