@@ -1,0 +1,161 @@
+// Typed wrappers over Tauri invoke()/listen(). Types copied verbatim from CONTRACT.md.
+import { Channel, invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+
+// ---- Contract types (verbatim) ----
+/** `git: false` = plain folder (M12): files, search, editing; no git features. */
+export interface RepoInfo { root: string; name: string; git: boolean }
+export interface RecentRepo { path: string; name: string; openedAt: number } // unix ms
+
+export type ReadResult =
+  | { kind: 'text'; content: string; hash: string } // hash: SHA-256 hex of the bytes on disk (M10)
+  | { kind: 'binary'; size: number }
+  | { kind: 'tooLarge'; size: number }   // > 2 MB
+  | { kind: 'missing' };                 // e.g. no HEAD version, deleted file
+
+// Status letter as Cursor shows it. Untracked = 'U'. Conflict = '!'.
+export type ChangeCode = 'M' | 'A' | 'D' | 'R' | 'C' | 'T' | 'U' | '!';
+export interface Change { path: string; origPath: string | null; code: ChangeCode }
+
+export interface Status {
+  branch: string | null;     // null when detached
+  head: string | null;       // short oid; null when repo has no commits
+  hasCommits: boolean;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  staged: Change[];          // index vs HEAD
+  unstaged: Change[];        // worktree vs index, plus untracked (code 'U')
+}
+
+export interface DiffSides { original: ReadResult; modified: ReadResult }
+
+/** M12: added/removed line counts; null = binary or not counted. */
+export interface LineStat { path: string; staged: boolean; added: number | null; removed: number | null }
+
+export interface Branch { name: string; current: boolean; remote: boolean } // remote names like "origin/feat"
+
+export interface SearchOpts { caseSensitive: boolean; regex: boolean; wholeWord: boolean }
+export interface SearchMatch { line: number; text: string }              // line is 1-based
+export interface SearchFile { path: string; matches: SearchMatch[] }
+export interface SearchResult { files: SearchFile[]; truncated: boolean } // cap 2000 matches
+
+export interface RepoChanged { paths: string[]; gitChanged: boolean; treeChanged: boolean }
+
+export type MenuId =
+  | 'open-folder' | 'quick-open' | 'view-explorer' | 'view-search' | 'view-scm'
+  | 'toggle-sidebar' | 'close-tab' | 'prev-tab' | 'next-tab'
+  | 'next-change' | 'prev-change' | 'toggle-diff-mode' | 'open-terminal'
+  | 'md-preview' | 'md-preview-side'
+  // M10
+  | 'save' | 'save-all' | 'new-file' | 'new-folder' | 'toggle-auto-save' | 'toggle-read-only'
+  | 'undo' | 'redo'
+  // M11
+  | 'toggle-terminal' | 'new-terminal'
+  // M9
+  | 'check-updates';
+
+export interface WriteResult { hash: string }
+
+// ---- Error reporting ----
+let onError: (msg: string) => void = (m) => console.error(m);
+export function setErrorHandler(fn: (msg: string) => void) { onError = fn; }
+
+export function errText(e: unknown): string {
+  if (typeof e === 'string') return e;
+  if (e instanceof Error) return e.message;
+  try { return JSON.stringify(e); } catch { return String(e); }
+}
+
+/** Invoke a command; on rejection the error is shown as a toast and re-thrown. */
+async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(cmd, args);
+  } catch (e) {
+    onError(errText(e));
+    throw e;
+  }
+}
+
+export const api = {
+  pickFolder: () => call<string | null>('pick_folder'),
+  openRepo: (path: string) => call<RepoInfo>('open_repo', { path }),
+  recentRepos: () => call<RecentRepo[]>('recent_repos'),
+  listFiles: () => call<string[]>('list_files'),
+  /** `git init` the open plain folder. */
+  initRepo: () => call<void>('init_repo'),
+  readFile: (path: string) => call<ReadResult>('read_file', { path }),
+  status: () => call<Status>('status'),
+  diffSides: (path: string, staged: boolean, origPath: string | null) =>
+    call<DiffSides>('diff_sides', { path, staged, origPath }),
+  /** Quiet (no toast): decoration only. */
+  lineStats: () => invoke<LineStat[]>('line_stats'),
+  stage: (paths: string[]) => call<void>('stage', { paths }),
+  unstage: (paths: string[]) => call<void>('unstage', { paths }),
+  discard: (paths: string[]) => call<void>('discard', { paths }),
+  commit: (message: string, stageAll: boolean) => call<string>('commit', { message, stageAll }),
+  branches: () => call<Branch[]>('branches'),
+  switchBranch: (name: string) => call<void>('switch_branch', { name }),
+  pull: () => call<string>('pull'),
+  push: () => call<string>('push'),
+  search: (query: string, opts: SearchOpts) => call<SearchResult>('search', { query, opts }),
+  openInTerminal: () => call<void>('open_in_terminal'),
+  openInEditor: (path: string, line: number | null) => call<void>('open_in_editor', { path, line }),
+  /** Quiet (no toast): the Markdown preview shows a broken-image placeholder instead. */
+  readImage: (path: string) => invoke<string>('read_image', { path }),
+  openUrl: (url: string) => call<void>('open_url', { url }),
+  /** Opens another Glance window (same as File › New Window). */
+  newWindow: () => invoke<void>('new_window_cmd'),
+
+  // ---- M10 Light editing ----
+  /** Quiet (no toast): callers handle `CONFLICT:` themselves. `expectedHash` null = overwrite/create. */
+  writeFile: (path: string, content: string, expectedHash: string | null) =>
+    invoke<WriteResult>('write_file', { path, content, expectedHash }),
+  createFile: (path: string) => call<void>('create_file', { path }),
+  createDir: (path: string) => call<void>('create_dir', { path }),
+  renamePath: (from: string, to: string) => call<void>('rename_path', { from, to }),
+  duplicatePath: (path: string) => call<string>('duplicate_path', { path }),
+  deletePaths: (paths: string[]) => call<void>('delete_paths', { paths }),
+  revealInFinder: (path: string) => call<void>('reveal_in_finder', { path }),
+  setDirty: (dirty: boolean) => invoke<void>('set_dirty', { dirty }),
+  confirmClose: () => call<void>('confirm_close'),
+  confirmQuit: () => call<void>('confirm_quit'),
+
+  // ---- M11 Built-in terminal ----
+  /** Spawns `$SHELL -l` in the repo root; raw output bytes stream to `onData`. Returns the session id. */
+  terminalSpawn: (cols: number, rows: number, onData: (bytes: Uint8Array) => void) => {
+    const ch = new Channel<ArrayBuffer | number[]>();
+    ch.onmessage = (m) => onData(m instanceof ArrayBuffer ? new Uint8Array(m) : Uint8Array.from(m));
+    return call<number>('terminal_spawn', { cols, rows, onData: ch });
+  },
+  /** Quiet: keystrokes to a session that just exited shouldn't toast. */
+  terminalWrite: (id: number, data: string) => invoke<void>('terminal_write', { id, data }),
+  terminalResize: (id: number, cols: number, rows: number) => invoke<void>('terminal_resize', { id, cols, rows }),
+  terminalKill: (id: number) => invoke<void>('terminal_kill', { id }),
+  /** Ids (this window) whose foreground process isn't the shell. */
+  terminalBusy: () => invoke<number[]>('terminal_busy'),
+};
+
+export const isConflict = (e: unknown) => errText(e).startsWith('CONFLICT:');
+
+export function onCloseRequested(fn: () => void): Promise<UnlistenFn> {
+  return listen('close-requested', () => fn());
+}
+export function onQuitRequested(fn: () => void): Promise<UnlistenFn> {
+  return listen('quit-requested', () => fn());
+}
+
+export interface TerminalExit { id: number; code: number | null }
+export function onTerminalExit(fn: (e: TerminalExit) => void): Promise<UnlistenFn> {
+  return listen<TerminalExit>('terminal-exit', (ev) => fn(ev.payload));
+}
+
+export function onRepoChanged(fn: (e: RepoChanged) => void): Promise<UnlistenFn> {
+  return listen<RepoChanged>('repo-changed', (ev) => fn(ev.payload));
+}
+
+export function onMenu(fn: (id: MenuId) => void): Promise<UnlistenFn> {
+  return listen<string>('menu', (ev) => fn(ev.payload as MenuId));
+}
+
+export const ignore = () => {};

@@ -1,0 +1,294 @@
+// M9: optional in-app updates (same design as Pipelines). Nothing is downloaded or installed
+// until the user presses Install. The only network call is a daily GET of latest.json from
+// GitHub Releases, and it can be switched off in the update sheet.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import appIcon from '../src-tauri/icons/128x128@2x.png';
+
+export interface UpdateInfo {
+  version: string;
+  currentVersion: string;
+  notes: string;
+  install: (onProgress: (done: number, total: number | null) => void) => Promise<void>;
+}
+
+const DAY = 86_400_000;
+const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+const K = {
+  auto: 'glance.update.autoCheck',
+  last: 'glance.update.lastCheck',
+  snooze: 'glance.update.snoozedUntil',
+  skip: 'glance.update.skippedVersion',
+  found: 'glance.update.found', // tells other windows that a check found something
+};
+const LS = {
+  get<T>(k: string, d: T): T {
+    try {
+      const v = localStorage.getItem(k);
+      return v == null ? d : (JSON.parse(v) as T);
+    } catch {
+      return d;
+    }
+  },
+  set(k: string, v: unknown) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ }
+  },
+};
+
+async function checkForUpdate(): Promise<UpdateInfo | null> {
+  if (!inTauri) {
+    // Browser preview: pretend an update exists only when asked to (?update), for screenshots.
+    if (!new URLSearchParams(location.search).has('update')) return null;
+    return {
+      version: '0.3.0',
+      currentVersion: __APP_VERSION__,
+      notes: '- Hunk staging in the diff view\n- Faster status refresh in large repos\n- Fixed: renamed files losing their +/− counts',
+      install: async () => {},
+    };
+  }
+  const { check } = await import('@tauri-apps/plugin-updater');
+  const u = await check();
+  if (!u) return null;
+  return {
+    version: u.version,
+    currentVersion: u.currentVersion,
+    notes: u.body ?? '',
+    install: async (onProgress) => {
+      let total: number | null = null;
+      let done = 0;
+      await u.downloadAndInstall((e) => {
+        if (e.event === 'Started') total = e.data.contentLength ?? null;
+        if (e.event === 'Progress') {
+          done += e.data.chunkLength;
+          onProgress(done, total);
+        }
+      });
+      const { relaunch } = await import('@tauri-apps/plugin-process');
+      await relaunch();
+    },
+  };
+}
+
+export function useUpdater() {
+  const [autoCheck, setAutoCheckState] = useState<boolean>(() => LS.get(K.auto, true));
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [snoozedUntil, setSnoozedUntil] = useState<number>(() => LS.get(K.snooze, 0));
+  const [sheet, setSheet] = useState<'update' | 'uptodate' | 'error' | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const busy = useRef(false);
+
+  const setAutoCheck = (v: boolean) => {
+    LS.set(K.auto, v);
+    setAutoCheckState(v);
+  };
+
+  /** manual = from the menu: always report back, ignore "skip this version". */
+  const runCheck = useCallback(async (manual: boolean) => {
+    if (busy.current) return;
+    busy.current = true;
+    setChecking(true);
+    try {
+      const u = await checkForUpdate();
+      LS.set(K.last, Date.now());
+      const relevant = u && (manual || u.version !== LS.get<string | null>(K.skip, null)) ? u : null;
+      setUpdate(relevant);
+      if (relevant && !manual) LS.set(K.found, relevant.version);
+      if (manual) setSheet(relevant ? 'update' : 'uptodate');
+    } catch (e) {
+      if (manual) {
+        setCheckError(String(e));
+        setSheet('error');
+      }
+    } finally {
+      busy.current = false;
+      setChecking(false);
+    }
+  }, []);
+
+  // Automatic check: shortly after launch, then at most once a day (shared by all windows).
+  useEffect(() => {
+    if (!autoCheck) return;
+    const tick = () => {
+      if (Date.now() - LS.get(K.last, 0) > DAY) {
+        LS.set(K.last, Date.now()); // claim it so other windows don't check too
+        void runCheck(false);
+      }
+    };
+    const first = setTimeout(tick, 10_000);
+    const id = setInterval(tick, 60 * 60_000);
+    return () => { clearTimeout(first); clearInterval(id); };
+  }, [autoCheck, runCheck]);
+
+  // Keep windows in sync: Later / Skip / the auto-check switch, and updates another window found.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === K.snooze) setSnoozedUntil(LS.get(K.snooze, 0));
+      if (e.key === K.auto) setAutoCheckState(LS.get(K.auto, true));
+      if (e.key === K.skip) setUpdate((u) => (u && u.version === LS.get<string | null>(K.skip, null) ? null : u));
+      if (e.key === K.found && e.newValue) void runCheck(false);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [runCheck]);
+
+  // Browser preview: ?update shows the banner, ?update&sheet opens the sheet.
+  useEffect(() => {
+    if (inTauri) return;
+    const q = new URLSearchParams(location.search);
+    if (q.has('update')) void runCheck(q.has('sheet'));
+  }, [runCheck]);
+
+  const checkNow = useCallback(() => runCheck(true), [runCheck]);
+
+  const later = () => {
+    const until = Date.now() + DAY;
+    LS.set(K.snooze, until);
+    setSnoozedUntil(until);
+    setSheet(null);
+  };
+
+  const skip = () => {
+    if (update) LS.set(K.skip, update.version);
+    setUpdate(null);
+    setSheet(null);
+  };
+
+  return {
+    update,
+    showBanner: !!update && Date.now() > snoozedUntil && sheet === null,
+    sheet,
+    setSheet,
+    checkError,
+    checking,
+    autoCheck,
+    setAutoCheck,
+    checkNow,
+    later,
+    skip,
+  };
+}
+
+export type Updater = ReturnType<typeof useUpdater>;
+
+export function UpdateBanner({ u }: { u: Updater }) {
+  if (!u.showBanner || !u.update) return null;
+  return (
+    <div className="update-banner" role="status">
+      <span className="update-ic" aria-hidden="true">↑</span>
+      <span className="update-text">
+        <b>Glance {u.update.version} is available</b>
+        <span className="update-sub"> · you have {u.update.currentVersion}</span>
+      </span>
+      <span className="update-spacer" />
+      <button className="btn secondary" onClick={() => u.setSheet('update')}>What's new</button>
+      <button className="btn secondary" onClick={u.later}>Later</button>
+      <button className="btn primary" onClick={() => u.setSheet('update')}>Install &amp; restart</button>
+    </div>
+  );
+}
+
+function Notes({ text }: { text: string }) {
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'));
+  if (!lines.length) return null;
+  return (
+    <div className="update-notes">
+      <b>What's new</b>
+      <ul>
+        {lines.map((l, i) => (
+          <li key={i}>{l.replace(/^[-*•]\s*/, '').replace(/\*\*/g, '')}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const mb = (n: number) => `${(n / 1_048_576).toFixed(1)} MB`;
+
+export function UpdateSheet({ u }: { u: Updater }) {
+  const [progress, setProgress] = useState<{ done: number; total: number | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!u.sheet) return null;
+  const close = () => { if (!progress) u.setSheet(null); };
+
+  const install = async () => {
+    if (!u.update) return;
+    setError(null);
+    setProgress({ done: 0, total: null });
+    try {
+      await u.update.install((done, total) => setProgress({ done, total }));
+    } catch (e) {
+      setError(String(e));
+      setProgress(null);
+    }
+  };
+
+  const autoSwitch = (
+    <label className="update-auto">
+      <input type="checkbox" checked={u.autoCheck} onChange={(e) => u.setAutoCheck(e.target.checked)} />
+      <span>Check for updates automatically (once a day)</span>
+    </label>
+  );
+
+  return (
+    <div className="overlay-backdrop dim" onClick={close} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
+      <div className="update-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Software update">
+        <div className="update-head">
+          <img src={appIcon} alt="" width={52} height={52} />
+          <div>
+            {u.sheet === 'update' && u.update ? (
+              <>
+                <b>A new version of Glance is available</b>
+                <div className="update-sub">Version {u.update.version} · you have {u.update.currentVersion}</div>
+              </>
+            ) : u.sheet === 'uptodate' ? (
+              <>
+                <b>You're up to date</b>
+                <div className="update-sub">Glance {__APP_VERSION__} is the latest version.</div>
+              </>
+            ) : (
+              <>
+                <b>Couldn't check for updates</b>
+                <div className="update-sub update-err">{u.checkError}</div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {u.sheet === 'update' && u.update && (
+          <>
+            <Notes text={u.update.notes} />
+            {progress && (
+              <div className="update-progress">
+                <span className="update-sub">{progress.total && progress.done >= progress.total ? 'Installing…' : 'Downloading…'}</span>
+                <span className="update-meter">
+                  <span style={{ width: progress.total ? `${Math.min(100, (progress.done / progress.total) * 100)}%` : '30%' }} />
+                </span>
+                <span className="update-sub">{mb(progress.done)}{progress.total ? ` of ${mb(progress.total)}` : ''}</span>
+              </div>
+            )}
+            {error && <div className="update-err">Update failed: {error}</div>}
+            {autoSwitch}
+            <div className="update-actions">
+              <button className="btn secondary" onClick={u.skip} disabled={!!progress}>Skip this version</button>
+              <span className="update-spacer" />
+              <button className="btn secondary" onClick={u.later} disabled={!!progress}>Remind me later</button>
+              <button className="btn primary" onClick={install} disabled={!!progress} autoFocus>Install &amp; restart</button>
+            </div>
+          </>
+        )}
+        {u.sheet !== 'update' && (
+          <>
+            {autoSwitch}
+            <div className="update-actions">
+              <span className="update-spacer" />
+              <button className="btn primary" onClick={() => u.setSheet(null)} autoFocus>OK</button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

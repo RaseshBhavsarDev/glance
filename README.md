@@ -1,0 +1,76 @@
+<p align="center"><img src="docs/img/icon.png" width="96" alt="Glance icon"></p>
+<h1 align="center">Glance</h1>
+<p align="center"><b>Lightweight Mac app to review AI-written code and commit it.</b><br>Browse the codebase, read every change as a clear diff, stage and commit. Cursor's layout and shortcuts, without the weight or another AI in the way.</p>
+
+<p align="center">
+  <a href="https://github.com/RaseshBhavsarDev/glance/releases/latest"><img src="https://img.shields.io/github/v/release/RaseshBhavsarDev/glance?label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%2011%2B%20(Apple%20Silicon)-lightgrey" alt="Platform: macOS">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/RaseshBhavsarDev/glance" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/built%20with-Tauri%20%2B%20Rust%20%2B%20React-24C8DB" alt="Built with Tauri, Rust and React">
+</p>
+
+<p align="center">
+  <a href="https://github.com/RaseshBhavsarDev/glance/releases/latest"><b>⬇ Download the .dmg</b></a> ·
+  <a href="https://raseshbhavsardev.github.io/glance/">Website</a>
+</p>
+
+![Glance showing changed files as cards next to a side-by-side diff](docs/img/dark.png)
+
+## Why
+AI tools now write most of the code; the job left is reading what changed, deciding if it's right, and committing it. Full editors are heavy and full of AI features, and git clients don't let you browse the whole codebase next to the diff. Glance does three things: **browse the code, review the changes, commit them.**
+
+## Features
+- **Changes as cards**: status, +/− counts, a change bar and "changed 20s ago" for every file, with a pinned commit box (`⌘↵`)
+- **Diffs** side by side or inline, `F7` / `⇧F7` between changes; renames, deletions and binary files handled
+- **Stage, unstage, discard** per file or all at once; discards always confirm and untracked files go to the Trash
+- **Live refresh**: edits from Claude, Cursor or a terminal show up on their own
+- **Whole codebase**: file tree, quick open `⌘P`, search across files `⌘⇧F` (uses `git grep`)
+- **Branches and sync** in the title bar: switch branch, pull (fast-forward only) and push with your own git, SSH keys and credentials
+- **Light editing** for quick fixes, including inside a diff, with conflict checks when the AI edits the same file
+- **Markdown preview** (`⌘⇧V`, Mermaid diagrams) and a **built-in terminal** (`` ⌃` ``) with your own shell
+- **Plain folders** work too, with one-click Initialize Git
+- **Optional in-app updates**: a quiet banner when a new version is out; install with one click, remind me later, or skip that version. The daily check can be turned off
+- **Private**: no AI, no accounts, no telemetry. Network use is your own pull/push and the optional update check
+- **Lightweight**: Tauri on macOS's own WebKit, around 100 MB with a repo open
+
+| Light mode |
+|---|
+| ![Light mode](docs/img/light.png) |
+
+## Install
+Download the `.dmg` from [Releases](../../releases), open it and drag Glance to Applications. The app isn't notarized by Apple, so the first time right-click it and choose **Open** (or **System Settings › Privacy & Security › Open Anyway**). Apple Silicon only for now.
+
+From 0.2.0 on, you only download once: new versions show up inside the app (Glance › Check for Updates…), and nothing installs until you press Install. Updates are signed, and the app refuses any update not signed with the project's key.
+
+## Shortcuts
+| Action | Shortcut | Action | Shortcut |
+|---|---|---|---|
+| Quick open | `⌘P` | Search across files | `⌘⇧F` |
+| Explorer | `⌘⇧E` | Source Control | `⌃⇧G` |
+| Toggle sidebar | `⌘B` | Close tab | `⌘W` |
+| Next / previous change | `F7` / `⇧F7` | Commit | `⌘↵` |
+| Markdown preview | `⌘⇧V` | Terminal | `` ⌃` `` |
+| Open folder | `⌘O` | New window | `⌘⇧N` |
+
+## Release (maintainer)
+1. Bump `version` in `package.json`, `src-tauri/tauri.conf.json` and `Cargo.toml` (`[workspace.package]`).
+2. Write `release-notes/<version>.md` (shown in the in-app update sheet and on GitHub).
+3. Commit, then run `npm run release`. It asks for the update-signing key password (`~/.tauri/glance.key`), builds, signs, and publishes the `.dmg`, `Glance.app.tar.gz` and `latest.json` to a GitHub release. Installed apps pick it up from `releases/latest/download/latest.json`.
+
+First time only: create the key with `npm run tauri signer generate -- -w ~/.tauri/glance.key`. The first `npm run release` writes its public key into `tauri.conf.json` and commits it. Keep the private key and its password safe: without them, installed copies can't be updated.
+
+## Build
+```
+npm install
+npm run dmg      # writes release/*.dmg and release/Glance.app
+npm run tauri dev
+cargo test -p glance-core
+```
+Requires Node 20+, Rust (rustup) and the Xcode command line tools. `npm run dev` shows the UI in a browser (add `?update` to preview the update banner, `?update&sheet` for the update sheet).
+
+`CONTRACT.md` describes the commands between the Rust core (`crates/glance-core`, `src-tauri`) and the React UI (`src`).
+
+## License
+[MIT](LICENSE) © 2026 Rasesh Bhavsar. Fork it, change it and build your own.
+
+Created by [Rasesh Bhavsar](https://github.com/RaseshBhavsarDev).

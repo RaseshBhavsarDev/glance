@@ -1,0 +1,207 @@
+import { Suspense, lazy, useEffect, useRef } from 'react';
+import { useStore, tabTitle, basename, dirname, type Tab } from '../store';
+import { api, ignore } from '../ipc';
+import { CodeView } from '../editor/CodeView';
+import { runDiffNav } from '../keybindings';
+import {
+  FileIcon, IconArrowDown, IconArrowUp, IconClose, IconGoToFile, IconInline, IconLinkExternal, IconLock, IconSplit,
+  IconUnlock,
+} from '../icons';
+import { keepMine, loadTheirs, overwrite, requestCloseTab, toggleAutoSave } from '../editing';
+import { CODE_TITLE, gitColorVar, statusMap } from '../views/git';
+import { agoShort, isLive, useNow } from '../live';
+import { MdActions, withMarkdown } from '../editor/markdownMode';
+
+// The merge view is only needed once a diff is opened; keep it out of the startup bundle.
+const DiffView = lazy(() => import('../editor/DiffView').then((m) => ({ default: m.DiffView })));
+
+function TabItem({ tab, active }: { tab: Tab; active: boolean }) {
+  const { setActive, pinTab } = useStore.getState();
+  const closeTab = (id: string) => void requestCloseTab(id);
+  const status = useStore((s) => s.status);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (active) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [active]);
+  const code = tab.kind === 'file' ? statusMap(status).get(tab.path) : undefined;
+  return (
+    <div
+      ref={ref}
+      className={`tab${active ? ' active' : ''}${tab.preview ? ' preview' : ''}${tab.dirty ? ' dirty' : ''}`}
+      title={tab.path}
+      onMouseDown={(e) => { if (e.button === 0) setActive(tab.id); }}
+      onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(tab.id); } }}
+      onDoubleClick={() => pinTab(tab.id)}
+    >
+      <FileIcon name={tab.path} />
+      <span className="tab-label" style={code ? { color: gitColorVar(code) } : undefined}>{tabTitle(tab)}</span>
+      <button
+        className="tab-close"
+        title="Close (⌘W)"
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => { e.stopPropagation(); closeTab(tab.id); }}
+      >
+        {tab.dirty && <span className="tab-dirty" aria-label="Unsaved changes">●</span>}
+        <IconClose />
+      </button>
+    </div>
+  );
+}
+
+function EditorActions({ tab }: { tab: Tab }) {
+  const mode = useStore((s) => s.diffMode);
+  const readOnly = useStore((s) => s.readOnly);
+  const status = useStore((s) => s.status);
+  const { toggleDiffMode, openFile, openDiff, toggleReadOnly } = useStore.getState();
+  const change = tab.kind === 'file'
+    ? (status?.unstaged.find((c) => c.path === tab.path) ?? status?.staged.find((c) => c.path === tab.path))
+    : undefined;
+  const changeStaged = !!change && !status?.unstaged.some((c) => c.path === tab.path);
+  const editable = tab.kind === 'file' || (tab.kind === 'diff' && !tab.staged);
+  return (
+    <div className="editor-actions">
+      {tab.kind === 'diff' && (
+        <>
+          <button className="icon-btn hb-icon" title="Previous Change (⇧F7)" aria-label="Previous Change" onClick={() => runDiffNav('prev')}><IconArrowUp /></button>
+          <button className="icon-btn hb-icon" title="Next Change (F7)" aria-label="Next Change" onClick={() => runDiffNav('next')}><IconArrowDown /></button>
+          <div className="seg" role="group" aria-label="Diff layout">
+            <button className={mode === 'unified' ? 'on' : ''} onClick={() => { if (mode !== 'unified') toggleDiffMode(); }}><IconInline /> Inline</button>
+            <button className={mode === 'split' ? 'on' : ''} onClick={() => { if (mode !== 'split') toggleDiffMode(); }}><IconSplit /> Split</button>
+          </div>
+          <button className="hb-btn" title="Open File" onClick={() => openFile(tab.path, { preview: false })}><IconGoToFile /> Open file</button>
+        </>
+      )}
+      {change && (
+        <button className="hb-btn" title="Show this file's changes" onClick={() => openDiff(change, changeStaged, false)}>View changes</button>
+      )}
+      <MdActions tab={tab} />
+      {editable && (
+        <button
+          className={`hb-btn${readOnly ? ' on' : ''}`}
+          title={readOnly ? 'Read-Only Mode is on: click to allow editing' : 'Turn on Read-Only Mode'}
+          onClick={toggleReadOnly}
+        >
+          {readOnly ? <IconLock /> : <IconUnlock />} {readOnly ? 'Read-only' : 'Editable'}
+        </button>
+      )}
+      <button className="hb-btn" title="Open in your editor" onClick={() => api.openInEditor(tab.path, null).catch(ignore)}>
+        <IconLinkExternal /> Open in Editor
+      </button>
+    </div>
+  );
+}
+
+const fmtCount = (n: number | null | undefined) => (n == null ? '–' : String(n));
+
+/** File title row under the tabs: name, where it lives, git state, line counts, last change. */
+function FileHeader({ tab }: { tab: Tab }) {
+  const status = useStore((s) => s.status);
+  const stats = useStore((s) => s.lineStats);
+  const at = useStore((s) => s.changedAt[tab.path]);
+  const now = useNow(at != null && Date.now() - at < 3_600_000, 10_000);
+  const code = statusMap(status).get(tab.path);
+  const dir = dirname(tab.path);
+  const staged = tab.kind === 'diff' ? tab.staged : !status?.unstaged.some((c) => c.path === tab.path);
+  const st = code ? stats[`${staged ? 'i' : 'w'}:${tab.path}`] : undefined;
+  const where = tab.kind === 'diff' ? (tab.staged ? 'staged' : 'working tree')
+    : tab.kind === 'compare' ? 'on disk vs your edits'
+      : code ? (staged ? 'staged' : CODE_TITLE[code].toLowerCase()) : null;
+  return (
+    <div className="file-header">
+      <div className="fh-title">
+        <span className="fh-name">
+          {basename(tab.path)}
+          {code && <span className="fh-code" style={{ color: gitColorVar(code) }}>{code}</span>}
+          {isLive(at, now) && <span className="live-dot" title="Changed in the last minute" />}
+        </span>
+        <span className="fh-meta">
+          {[dir || 'repo root', where].filter(Boolean).join(' · ')}
+          {st && <> · <span className="add num">+{fmtCount(st.added)}</span> <span className="del num">−{fmtCount(st.removed)}</span></>}
+          {at != null && <> · changed {agoShort(at, now)}</>}
+        </span>
+      </div>
+      <EditorActions tab={tab} />
+    </div>
+  );
+}
+
+function EditorFooter() {
+  const cursor = useStore((s) => s.cursor);
+  const readOnly = useStore((s) => s.readOnly);
+  const autoSave = useStore((s) => s.autoSave);
+  const { toggleReadOnly } = useStore.getState();
+  return (
+    <footer className="editor-footer">
+      <span className="ef-watch"><span className="watch-dot" />Watching</span>
+      <span className="ef-spacer" />
+      {autoSave && (
+        <button className="ef-item" title="Auto Save is on (saves 1 s after you stop typing). Click to turn off." onClick={toggleAutoSave}>Auto Save</button>
+      )}
+      {readOnly && (
+        <button className="ef-item ef-pill" title="Read-Only Mode: click to allow editing" onClick={toggleReadOnly}><IconLock /> Read-only</button>
+      )}
+      {cursor && <span className="ef-item num">Ln {cursor.line}, Col {cursor.col}</span>}
+    </footer>
+  );
+}
+
+/** "File changed on disk" bar (save conflict, or disk change under unsaved edits). */
+function ConflictBar({ tab }: { tab: Tab }) {
+  const c = useStore((s) => s.conflicts[tab.path]);
+  if (!c || tab.kind === 'compare' || (tab.kind === 'diff' && tab.staged)) return null;
+  const { openCompare } = useStore.getState();
+  return (
+    <div className="conflict-bar" role="alert">
+      <span className="conflict-icon">!</span>
+      <span className="conflict-text">
+        {c.kind === 'save' ? 'File changed on disk since you opened it.' : 'File changed on disk.'}
+      </span>
+      <button className="btn secondary" onClick={() => openCompare(tab.path)}>Compare</button>
+      {c.kind === 'save'
+        ? <button className="btn secondary" onClick={() => overwrite(tab.path)}>Overwrite</button>
+        : <button className="btn secondary" onClick={() => keepMine(tab.path)}>Keep mine</button>}
+      <button className="btn secondary" onClick={() => void loadTheirs(tab.path)}>Load theirs</button>
+    </div>
+  );
+}
+
+export function EditorArea() {
+  const tabs = useStore((s) => s.tabs);
+  const activeId = useStore((s) => s.activeId);
+  const active = tabs.find((t) => t.id === activeId) ?? null;
+  const setCursor = useStore((s) => s.setCursor);
+  useEffect(() => { if (!active || active.kind !== 'file') setCursor(null); }, [active?.id, active?.kind, setCursor]);
+
+  if (!tabs.length) {
+    return (
+      <main className="editor-area">
+        <div className="editor-empty">
+          <div className="watermark">
+            <div><span>Go to file</span><kbd>⌘P</kbd></div>
+            <div><span>Search</span><kbd>⇧⌘F</kbd></div>
+            <div><span>Changes</span><kbd>⌃⇧G</kbd></div>
+            <div><span>Toggle sidebar</span><kbd>⌘B</kbd></div>
+            <div><span>Terminal</span><kbd>⌃`</kbd></div>
+          </div>
+        </div>
+        <EditorFooter />
+      </main>
+    );
+  }
+
+  return (
+    <main className="editor-area">
+      <div className="tabs-bar" data-tauri-drag-region>
+        <div className="tabs" data-tauri-drag-region onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>
+          {tabs.map((t) => <TabItem key={t.id} tab={t} active={t.id === activeId} />)}
+        </div>
+      </div>
+      {active && <FileHeader tab={active} />}
+      {active && <ConflictBar tab={active} />}
+      <div className="editor-content">
+        {active && withMarkdown(active, active.kind === 'file'
+          ? <CodeView key={active.id} tab={active} />
+          : <Suspense fallback={null}><DiffView key={active.id} tab={active} /></Suspense>)}
+      </div>
+      <EditorFooter />
+    </main>
+  );
+}

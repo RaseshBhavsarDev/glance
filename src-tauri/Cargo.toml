@@ -1,0 +1,24 @@
+[package]
+name = "glance"
+version.workspace = true
+license = "MIT"
+authors = ["Rasesh Bhavsar"]
+edition.workspace = true
+description = "Glance: review AI-written code and commit it"
+
+[lib]
+name = "glance_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+glance-core = { path = "../crates/glance-core" }
+tauri = { version = "~2.12", features = ["macos-private-api"] }
+tauri-plugin-dialog = "2"
+# In-app updates (M9): checked and installed only when the UI asks; nothing is forced.
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

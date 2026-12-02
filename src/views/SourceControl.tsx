@@ -1,0 +1,439 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { agoShort, anyRecent, isLive, useNow } from '../live';
+import { useStore, basename, dirname, ls } from '../store';
+import { api, type Change, type LineStat } from '../ipc';
+import {
+  FileIcon, IconCheck, IconChevronRight, IconDiscard, IconGoToFile, IconMinus, IconPlus, IconRefresh,
+} from '../icons';
+import { CODE_TITLE, gitColorVar } from './git';
+
+const AUTO_STAGE_KEY = 'glance.commitStageAll';
+const VIEW_MODE_KEY = 'glance.scmViewMode';
+type ViewMode = 'tree' | 'cards';
+
+const IconViewTree = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.1">
+    <path d="M2.5 3.5h4M5 6.5h8.5M5 9.5h8.5M5 12.5h8.5M3.5 4v8.5h1.5M3.5 6.5h1.5M3.5 9.5h1.5" />
+  </svg>
+);
+const IconViewCards = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.1">
+    <rect x="2.5" y="2.5" width="11" height="4.5" rx="1.5" /><rect x="2.5" y="9" width="11" height="4.5" rx="1.5" />
+  </svg>
+);
+
+interface DirNode { name: string; path: string; dirs: Map<string, DirNode>; files: Change[] }
+
+/** Group changes into folders, compacting single-child chains ("mcp / feasibility") like Cursor. */
+function buildTree(changes: Change[]): DirNode {
+  const root: DirNode = { name: '', path: '', dirs: new Map(), files: [] };
+  for (const c of changes) {
+    const parts = c.path.split('/');
+    let node = root;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const seg = parts[i];
+      let next = node.dirs.get(seg);
+      if (!next) {
+        next = { name: seg, path: node.path ? `${node.path}/${seg}` : seg, dirs: new Map(), files: [] };
+        node.dirs.set(seg, next);
+      }
+      node = next;
+    }
+    node.files.push(c);
+  }
+  const compact = (n: DirNode): DirNode => {
+    for (const [k, d] of n.dirs) {
+      let cur = d;
+      while (cur.files.length === 0 && cur.dirs.size === 1) {
+        const only = [...cur.dirs.values()][0];
+        cur = { ...only, name: `${cur.name} / ${only.name}` };
+      }
+      n.dirs.set(k, compact(cur));
+    }
+    return n;
+  };
+  return compact(root);
+}
+
+function allChanges(n: DirNode): Change[] {
+  const out = [...n.files];
+  for (const d of n.dirs.values()) out.push(...allChanges(d));
+  return out;
+}
+
+const CODE_RANK: Record<string, number> = { '!': 5, M: 4, T: 4, D: 3, R: 2, C: 2, A: 1, U: 1 };
+function folderCode(changes: Change[]): Change['code'] {
+  return changes.reduce((best, c) => (CODE_RANK[c.code] > CODE_RANK[best] ? c.code : best), changes[0].code);
+}
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+async function run(p: Promise<unknown>) {
+  try { await p; } catch { /* toasted */ }
+  await useStore.getState().refreshStatus();
+}
+
+async function confirmDiscard(changes: Change[]) {
+  const { ask, lineStats } = useStore.getState();
+  const untracked = changes.filter((c) => c.code === 'U').length;
+  let add = 0, del = 0;
+  for (const c of changes) { const l = lineStats[`w:${c.path}`]; add += l?.added ?? 0; del += l?.removed ?? 0; }
+  const title = changes.length === 1
+    ? `Discard changes to ${basename(changes[0].path)}?`
+    : `Discard changes in ${changes.length} files?`;
+  const lines = add || del ? `${add} added and ${del} removed line${add + del === 1 ? '' : 's'} will be lost. ` : '';
+  const detail = untracked === changes.length
+    ? `${untracked === 1 ? 'This new file' : `These ${untracked} new files`} will be moved to the Trash.`
+    : `${lines}This can’t be undone from Glance.${untracked ? ` ${untracked} new file${untracked === 1 ? '' : 's'} will be moved to the Trash.` : ''}`;
+  const r = await ask({
+    title, detail,
+    buttons: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Discard', primary: true, danger: true }],
+  });
+  if (r === 'ok') await run(api.discard(changes.map((c) => c.path)));
+}
+
+async function doCommit() {
+  const s = useStore.getState();
+  const st = s.status;
+  const message = s.commitMessage;
+  if (!st) return;
+  if (!message.trim()) { s.toast('Please provide a commit message.', 'info'); return; }
+  let stageAll = false;
+  if (st.staged.length === 0) {
+    if (st.unstaged.length === 0) { s.toast('There are no changes to commit.', 'info'); return; }
+    if (ls.get(AUTO_STAGE_KEY) !== 'always') {
+      const r = await s.ask({
+        title: 'There are no staged changes to commit.',
+        detail: 'Would you like to stage all your changes and commit them directly?',
+        buttons: [{ id: 'cancel', label: 'Cancel' }, { id: 'always', label: 'Always' }, { id: 'yes', label: 'Yes', primary: true }],
+      });
+      if (r !== 'yes' && r !== 'always') return;
+      if (r === 'always') ls.set(AUTO_STAGE_KEY, 'always');
+    }
+    stageAll = true;
+  }
+  try {
+    const oid = await api.commit(message, stageAll);
+    s.setCommitMessage('');
+    s.toast(`Committed ${oid}`, 'info');
+  } catch { /* toasted */ }
+  await s.refreshStatus();
+}
+
+const CODE_LABEL: Record<Change['code'], string> = {
+  M: 'MODIFIED', A: 'ADDED', D: 'DELETED', R: 'RENAMED', C: 'COPIED', T: 'TYPE', U: 'NEW', '!': 'CONFLICT',
+};
+
+/** Pinned commit box at the bottom of the Changes view. */
+function Composer() {
+  const status = useStore((s) => s.status);
+  const message = useStore((s) => s.commitMessage);
+  const setMessage = useStore((s) => s.setCommitMessage);
+  const [busy, setBusy] = useState(false);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  // Grow with wrapped text (not just newlines), up to ~8 lines, then scroll.
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const max = 8 * 19 + 4;
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 38), max)}px`;
+    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+  }, [message]);
+  const branch = status?.branch ?? status?.head ?? 'HEAD';
+  const staged = status?.staged.length ?? 0;
+  const total = new Set([...(status?.staged ?? []), ...(status?.unstaged ?? [])].map((c) => c.path)).size;
+  const label = staged > 0 ? `Commit ${staged} file${staged === 1 ? '' : 's'}` : total > 0 ? `Commit all ${total}` : 'Commit';
+
+  const commit = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await doCommit(); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="composer">
+      <label className="composer-label" htmlFor="commit-msg">Commit message <span className="dim">· on {branch}</span></label>
+      <textarea
+        id="commit-msg"
+        ref={boxRef}
+        className="commit-input"
+        placeholder="Describe what changed"
+        value={message}
+        rows={2}
+        spellCheck={false}
+        onChange={(e) => setMessage(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void commit(); }
+        }}
+      />
+      <div className="composer-row">
+        <span className="dim num">{staged} of {total} staged</span>
+        <button className="btn primary commit-btn" disabled={busy || total === 0} onClick={() => void commit()}>
+          {label} <span className="kbd-hint">⌘↵</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LiveLine({ changes, now }: { changes: Change[]; now: number }) {
+  const changedAt = useStore((s) => s.changedAt);
+  const live = new Set(changes.filter((c) => isLive(changedAt[c.path], now)).map((c) => c.path)).size;
+  return live > 0 ? (
+    <div className="live-line on" role="status">
+      <span className="live-dot pulse" /><span>Live · {live} changed in the last minute</span>
+    </div>
+  ) : (
+    <div className="live-line"><span className="watch-dot" /><span>Watching for changes</span></div>
+  );
+}
+
+function NoGit() {
+  const repo = useStore((s) => s.repo);
+  return (
+    <div className="view scm-view">
+      <div className="view-head"><div className="vh-row"><span className="vh-title">Changes</span></div></div>
+      <div className="scm-empty no-git">
+        <IconBranchLarge />
+        <div className="ng-title">{repo?.name} isn’t a Git repository</div>
+        <div className="dim">You can browse, search and edit files here. Initialize Git to track changes, review diffs and commit.</div>
+        <button className="btn primary" onClick={() => void useStore.getState().initGit()}>Initialize Git</button>
+        <div className="dim ng-hint">Or open a folder that already is one with ⌘O.</div>
+      </div>
+    </div>
+  );
+}
+
+const IconBranchLarge = () => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+    <circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="8" r="2" /><path d="M6 7v10M18 10c0 4-6 4-12 7" />
+  </svg>
+);
+
+export function SourceControl() {
+  const isGit = useStore((s) => s.repo?.git ?? true);
+  return isGit ? <GitChanges /> : <NoGit />;
+}
+
+function GitChanges() {
+  const status = useStore((s) => s.status);
+  const stats = useStore((s) => s.lineStats);
+  const changedAt = useStore((s) => s.changedAt);
+  const now = useNow(anyRecent(changedAt, Date.now()), 10_000);
+  const [mode, setMode] = useState<ViewMode>(() => (ls.get(VIEW_MODE_KEY) === 'tree' ? 'tree' : 'cards'));
+  const toggleMode = () => { const m = mode === 'tree' ? 'cards' : 'tree'; setMode(m); ls.set(VIEW_MODE_KEY, m); };
+
+  const all = useMemo(() => [...(status?.staged ?? []), ...(status?.unstaged ?? [])], [status]);
+  const files = new Set(all.map((c) => c.path)).size;
+  let add = 0, del = 0;
+  for (const c of status?.staged ?? []) { const l = stats[`i:${c.path}`]; add += l?.added ?? 0; del += l?.removed ?? 0; }
+  for (const c of status?.unstaged ?? []) { const l = stats[`w:${c.path}`]; add += l?.added ?? 0; del += l?.removed ?? 0; }
+
+  return (
+    <div className="view scm-view">
+      <div className="view-head">
+        <div className="vh-row">
+          <span className="vh-title">Changes</span>
+          <span className="vh-sub num">{files} file{files === 1 ? '' : 's'}</span>
+          {files > 0 && <span className="vh-stat num"><span className="add">+{add}</span> <span className="del">−{del}</span></span>}
+          <div className="vh-actions">
+            <button className="icon-btn" title={mode === 'tree' ? 'View as Cards' : 'View as Tree'} onClick={toggleMode}>
+              {mode === 'tree' ? <IconViewCards /> : <IconViewTree />}
+            </button>
+            <button className="icon-btn" title="Refresh" onClick={() => void useStore.getState().refreshStatus()}><IconRefresh /></button>
+          </div>
+        </div>
+        <LiveLine changes={all} now={now} />
+      </div>
+      <div className="scroll scm-scroll">
+        {status && status.staged.length > 0 && <Group title="Staged" changes={status.staged} staged mode={mode} now={now} />}
+        {status && status.unstaged.length > 0 && <Group title={status.staged.length ? 'Not staged' : 'Changes'} changes={status.unstaged} staged={false} mode={mode} now={now} />}
+        {status && files === 0 && (
+          <div className="scm-empty">
+            <IconCheck />
+            <div>Working tree clean</div>
+            <div className="dim">Edits made by any app show up here on their own.</div>
+          </div>
+        )}
+      </div>
+      <Composer />
+    </div>
+  );
+}
+
+function Group({ title, changes, staged, mode, now }: { title: string; changes: Change[]; staged: boolean; mode: ViewMode; now: number }) {
+  const [open, setOpen] = useState(true);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const stats = useStore((s) => s.lineStats);
+  const tree = useMemo(() => (mode === 'tree' ? buildTree(changes) : null), [changes, mode]);
+  const toggleDir = (p: string) => setCollapsed((prev) => {
+    const next = new Set(prev);
+    if (next.has(p)) next.delete(p); else next.add(p);
+    return next;
+  });
+  const paths = changes.map((c) => c.path);
+  const key = (c: Change) => `${staged ? 'i' : 'w'}:${c.path}`;
+  const maxTotal = Math.max(1, ...changes.map((c) => (stats[key(c)]?.added ?? 0) + (stats[key(c)]?.removed ?? 0)));
+  return (
+    <div className="scm-group">
+      <div className="group-head" onClick={() => setOpen(!open)}>
+        <span className={`twistie${open ? ' open' : ''}`}><IconChevronRight /></span>
+        <span className="gh-title">{title}</span>
+        <span className="gh-count num">{changes.length}</span>
+        <div className="gh-actions" onClick={(e) => e.stopPropagation()}>
+          {staged ? (
+            <button className="gh-btn" title="Unstage All Changes" onClick={() => void run(api.unstage(paths))}><IconMinus /> Unstage all</button>
+          ) : (
+            <>
+              <button className="gh-btn icon" title="Discard All Changes" aria-label="Discard All Changes" onClick={() => void confirmDiscard(changes)}><IconDiscard /></button>
+              <button className="gh-btn" title="Stage All Changes" onClick={() => void run(api.stage(paths))}><IconPlus /> Stage all</button>
+            </>
+          )}
+        </div>
+      </div>
+      {open && (tree
+        ? <div className="scm-tree"><DirChildren node={tree} depth={0} staged={staged} collapsed={collapsed} toggle={toggleDir} /></div>
+        : <div className="card-list">
+            {[...changes].sort((a, b) => byName(a.path, b.path)).map((c) => (
+              <ChangeCard key={c.path} change={c} staged={staged} stat={stats[key(c)]} maxTotal={maxTotal} now={now} />
+            ))}
+          </div>)}
+    </div>
+  );
+}
+
+function ChangeCard({ change, staged, stat, maxTotal, now }: {
+  change: Change; staged: boolean; stat: LineStat | undefined; maxTotal: number; now: number;
+}) {
+  const active = useStore((s) => s.activeId === `diff:${staged ? 'i' : 'w'}:${change.path}`);
+  const at = useStore((s) => s.changedAt[change.path]);
+  const { openDiff, openFile } = useStore.getState();
+  const color = gitColorVar(change.code);
+  const a = stat?.added ?? null;
+  const d = stat?.removed ?? null;
+  const total = (a ?? 0) + (d ?? 0);
+  const width = total ? Math.max(6, Math.round((total / maxTotal) * 100)) : 0;
+  const dir = dirname(change.path);
+  const live = isLive(at, now);
+  const tip = `${change.origPath ? `${change.origPath} → ` : ''}${change.path} • ${CODE_TITLE[change.code]}`;
+  return (
+    <div
+      className={`change-card${active ? ' selected' : ''}${live ? ' live' : ''}`}
+      title={tip}
+      onClick={() => openDiff(change, staged, true)}
+      onDoubleClick={() => openDiff(change, staged, false)}
+    >
+      <button
+        className={`cc-check${staged ? ' on' : ''}`}
+        role="checkbox"
+        aria-checked={staged}
+        aria-label={staged ? `Unstage ${basename(change.path)}` : `Stage ${basename(change.path)}`}
+        title={staged ? 'Unstage' : 'Stage'}
+        onClick={(e) => { e.stopPropagation(); void run(staged ? api.unstage([change.path]) : api.stage([change.path])); }}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        {staged && <IconCheck />}
+      </button>
+      <div className="cc-main">
+        <div className="cc-top">
+          <FileIcon name={change.path} />
+          <span className={`cc-name${change.code === 'D' ? ' strike' : ''}`}>{basename(change.path)}</span>
+          <span className="cc-code" style={{ color }}>{CODE_LABEL[change.code]}</span>
+        </div>
+        <div className="cc-sub">
+          <span className="cc-dir">{change.origPath ? `from ${change.origPath}` : dir || 'repo root'}</span>
+          <span className="cc-stat num">
+            {a == null && d == null ? (stat ? 'binary' : '') : <><span className="add">+{a ?? 0}</span> <span className="del">−{d ?? 0}</span></>}
+          </span>
+        </div>
+        <div className="cc-bar-row">
+          <div className="cc-bar">
+            {total > 0 && <>
+              <span className="cc-bar-add" style={{ width: `${(width * (a ?? 0)) / total}%` }} />
+              <span className="cc-bar-del" style={{ width: `${(width * (d ?? 0)) / total}%` }} />
+            </>}
+          </div>
+          {at != null && <span className={`cc-when${live ? ' live' : ''}`}>{live && <span className="live-dot" />}{agoShort(at, now)}</span>}
+        </div>
+      </div>
+      <div className="cc-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+        <button className="icon-btn" title="Open File" aria-label="Open File" onClick={() => openFile(change.path, { preview: false })}><IconGoToFile /></button>
+        {!staged && <button className="icon-btn" title="Discard Changes" aria-label="Discard Changes" onClick={() => void confirmDiscard([change])}><IconDiscard /></button>}
+      </div>
+    </div>
+  );
+}
+
+function DirChildren({ node, depth, staged, collapsed, toggle }: {
+  node: DirNode; depth: number; staged: boolean; collapsed: Set<string>; toggle: (p: string) => void;
+}) {
+  const dirs = [...node.dirs.values()].sort((a, b) => byName(a.name, b.name));
+  const files = [...node.files].sort((a, b) => byName(basename(a.path), basename(b.path)));
+  return (
+    <>
+      {dirs.map((d) => <DirRow key={d.path} node={d} depth={depth} staged={staged} collapsed={collapsed} toggle={toggle} />)}
+      {files.map((c) => <ChangeRow key={c.path} change={c} staged={staged} depth={depth} showDir={false} />)}
+    </>
+  );
+}
+
+function DirRow({ node, depth, staged, collapsed, toggle }: {
+  node: DirNode; depth: number; staged: boolean; collapsed: Set<string>; toggle: (p: string) => void;
+}) {
+  const isOpen = !collapsed.has(node.path);
+  const inside = allChanges(node);
+  const paths = inside.map((c) => c.path);
+  const color = gitColorVar(folderCode(inside));
+  return (
+    <>
+      <div className="row dir-row" style={{ paddingLeft: 8 + depth * 12 }} title={node.path} onClick={() => toggle(node.path)}>
+        <span className={`twistie${isOpen ? " open" : ""}`}><IconChevronRight /></span>
+        <span className="row-label">{node.name}</span>
+        <div className="row-actions" onClick={(e) => e.stopPropagation()}>
+          {staged ? (
+            <button className="icon-btn" title="Unstage Changes" onClick={() => void run(api.unstage(paths))}><IconMinus /></button>
+          ) : (
+            <>
+              <button className="icon-btn" title="Discard Changes" onClick={() => void confirmDiscard(inside)}><IconDiscard /></button>
+              <button className="icon-btn" title="Stage Changes" onClick={() => void run(api.stage(paths))}><IconPlus /></button>
+            </>
+          )}
+        </div>
+        <span className="deco-dot" style={{ color }}>●</span>
+      </div>
+      {isOpen && <DirChildren node={node} depth={depth + 1} staged={staged} collapsed={collapsed} toggle={toggle} />}
+    </>
+  );
+}
+
+function ChangeRow({ change, staged, depth, showDir }: { change: Change; staged: boolean; depth: number; showDir: boolean }) {
+  const active = useStore((s) => s.activeId === `diff:${staged ? 'i' : 'w'}:${change.path}`);
+  const { openDiff, openFile } = useStore.getState();
+  const color = gitColorVar(change.code);
+  const tip = `${change.origPath ? `${change.origPath} → ` : ''}${change.path} • ${CODE_TITLE[change.code]}`;
+  return (
+    <div
+      className={`row change-row${active ? ' selected' : ''}`}
+      style={{ paddingLeft: 8 + depth * 12 + 16 }}
+      title={tip}
+      onClick={() => openDiff(change, staged, true)}
+      onDoubleClick={() => openDiff(change, staged, false)}
+    >
+      <FileIcon name={change.path} />
+      <span className={`row-label${change.code === 'D' ? ' strike' : ''}`} style={{ color }}>{basename(change.path)}</span>
+      {showDir ? <span className="row-desc">{dirname(change.path)}</span> : <span className="row-desc" />}
+      <div className="row-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+        <button className="icon-btn" title="Open File" onClick={() => openFile(change.path, { preview: false })}><IconGoToFile /></button>
+        {staged ? (
+          <button className="icon-btn" title="Unstage Changes" onClick={() => void run(api.unstage([change.path]))}><IconMinus /></button>
+        ) : (
+          <>
+            <button className="icon-btn" title="Discard Changes" onClick={() => void confirmDiscard([change])}><IconDiscard /></button>
+            <button className="icon-btn" title="Stage Changes" onClick={() => void run(api.stage([change.path]))}><IconPlus /></button>
+          </>
+        )}
+      </div>
+      <span className="deco" style={{ color }} title={CODE_TITLE[change.code]}>{change.code}</span>
+    </div>
+  );
+}

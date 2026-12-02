@@ -1,0 +1,77 @@
+/* M8 Markdown preview — GitHub-like, on the app's theme variables (light/dark follow macOS). */
+.md-split { position: absolute; inset: 0; display: flex; }
+.md-split-pane { position: relative; flex: 1 1 50%; min-width: 0; }
+.md-split-pane + .md-split-pane { border-left: 1px solid var(--border); }
+.icon-btn.on { background: rgba(128,128,128,0.2); }
+
+.md-scroller { position: absolute; inset: 0; overflow: auto; background: var(--editor-bg); }
+.md-remote-bar {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px;
+  padding: 6px 16px; font-size: 12px; color: var(--fg); background: var(--widget-bg); border-bottom: 1px solid var(--widget-border);
+}
+.md-remote-btn { padding: 2px 10px; border-radius: 4px; background: var(--accent); color: #fff; font-size: 12px; }
+.md-remote-btn:hover { background: var(--accent-hover); }
+
+.markdown-body {
+  --md-muted: var(--fg-dim);
+  --md-border: var(--border);
+  --md-code-bg: rgba(128,128,128,0.15);
+  --md-pre-bg: var(--sidebar-bg);
+  max-width: 900px; margin: 0 auto; padding: 24px 32px 64px;
+  font-family: var(--ui-font); font-size: 14px; line-height: 1.6; color: var(--fg);
+  word-wrap: break-word; user-select: text; -webkit-user-select: text; cursor: auto;
+}
+.markdown-body > *:first-child { margin-top: 0 !important; }
+.markdown-body p, .markdown-body blockquote, .markdown-body ul, .markdown-body ol, .markdown-body dl,
+.markdown-body table, .markdown-body pre, .markdown-body details { margin: 0 0 16px; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, .markdown-body h6 {
+  margin: 24px 0 16px; font-weight: 600; line-height: 1.25; color: var(--fg-strong);
+}
+.markdown-body h1 { font-size: 2em; padding-bottom: .3em; border-bottom: 1px solid var(--md-border); }
+.markdown-body h2 { font-size: 1.5em; padding-bottom: .3em; border-bottom: 1px solid var(--md-border); }
+.markdown-body h3 { font-size: 1.25em; }
+.markdown-body h4 { font-size: 1em; }
+.markdown-body h5 { font-size: .875em; }
+.markdown-body h6 { font-size: .85em; color: var(--md-muted); }
+.markdown-body a { color: var(--info); text-decoration: none; cursor: pointer; }
+.markdown-body a:hover { text-decoration: underline; }
+.markdown-body strong { font-weight: 600; color: var(--fg-strong); }
+.markdown-body hr { height: 3px; margin: 24px 0; padding: 0; border: 0; background: var(--md-border); }
+.markdown-body ul, .markdown-body ol { padding-left: 2em; }
+.markdown-body ul ul, .markdown-body ul ol, .markdown-body ol ol, .markdown-body ol ul { margin-bottom: 0; }
+.markdown-body li + li { margin-top: .25em; }
+.markdown-body li > p { margin-top: 16px; }
+.markdown-body .contains-task-list { padding-left: 1.4em; }
+.markdown-body .task-list-item { list-style: none; }
+.markdown-body .task-list-item-checkbox { margin: 0 .35em .2em -1.4em; vertical-align: middle; }
+.markdown-body blockquote { padding: 0 1em; color: var(--md-muted); border-left: .25em solid var(--md-border); }
+.markdown-body blockquote > :last-child { margin-bottom: 0; }
+.markdown-body code, .markdown-body tt {
+  padding: .2em .4em; font-family: var(--code-font); font-size: 85%; background: var(--md-code-bg); border-radius: 6px;
+}
+.markdown-body pre {
+  padding: 16px; overflow: auto; font-size: 85%; line-height: 1.45; background: var(--md-pre-bg);
+  border: 1px solid var(--md-border); border-radius: 6px;
+}
+.markdown-body pre > code { padding: 0; font-size: 100%; background: transparent; border-radius: 0; white-space: pre; }
+.markdown-body table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: collapse; }
+.markdown-body th { font-weight: 600; }
+.markdown-body th, .markdown-body td { padding: 6px 13px; border: 1px solid var(--md-border); }
+.markdown-body tr:nth-child(2n) { background: rgba(128,128,128,0.06); }
+.markdown-body img { max-width: 100%; box-sizing: content-box; }
+.markdown-body img.md-img-loading { min-width: 16px; min-height: 16px; }
+.markdown-body .md-mermaid { display: block; margin: 0 auto 16px; max-width: 100%; }
+.markdown-body .md-mermaid-error { border-color: var(--error); }
+.markdown-body .md-img-placeholder {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font-size: 12px; color: var(--md-muted);
+  border: 1px dashed var(--md-border); border-radius: 4px; cursor: help;
+}
+.markdown-body .md-img-placeholder::before { content: "▧"; }
+.markdown-body kbd {
+  display: inline-block; padding: 3px 5px; font: 11px var(--code-font); line-height: 10px; color: var(--fg);
+  background: var(--md-code-bg); border: 1px solid var(--md-border); border-bottom-width: 2px; border-radius: 6px;
+}
+.markdown-body details summary { cursor: pointer; }
+.markdown-body .footnotes { font-size: 12px; color: var(--md-muted); border-top: 1px solid var(--md-border); margin-top: 32px; padding-top: 8px; }
+.markdown-body .footnotes-sep { display: none; }
+.markdown-body sup a { font-size: 75%; }

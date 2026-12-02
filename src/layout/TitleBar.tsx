@@ -1,0 +1,100 @@
+// M12: full-width title bar — repo / branch / ahead-behind on the left, Go to file in the middle,
+// Pull and Push on the right. Replaces the bottom status bar's branch + sync items.
+import { useState } from 'react';
+import { useStore } from '../store';
+import { ContextMenu } from '../overlays/ContextMenu';
+import { IconArrowDown, IconArrowUp, IconBranch, IconSearch, IconSync } from '../icons';
+
+export function TitleBar() {
+  const repo = useStore((s) => s.repo);
+  const status = useStore((s) => s.status);
+  const syncing = useStore((s) => s.syncing);
+  const { setOverlay, pull, push } = useStore.getState();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+
+  if (!repo) return <header className="titlebar" data-tauri-drag-region />;
+
+  if (!repo.git) {
+    return (
+      <header className="titlebar" data-tauri-drag-region>
+        <div className="tb-left" data-tauri-drag-region>
+          <span className="tb-repo" title={repo.root}>{repo.name}</span>
+          <span className="tb-chip" title="Files, search and editing work. Git features are off until you initialize a repository.">folder · no git</span>
+        </div>
+        <button className="tb-goto" onClick={() => setOverlay('quickOpen')} title="Go to File (⌘P)">
+          <IconSearch /><span>Go to file…</span><kbd>⌘P</kbd>
+        </button>
+        <div className="tb-right" data-tauri-drag-region>
+          <button className="tb-btn" onClick={() => void useStore.getState().initGit()} title="Run git init in this folder">
+            <IconBranch /> Initialize Git
+          </button>
+        </div>
+      </header>
+    );
+  }
+
+  const branch = status ? (status.branch ?? status.head ?? 'HEAD') : '…';
+  const detached = !!status && !status.branch;
+  const canSync = !!status && !!status.branch && status.hasCommits;
+  const ahead = status?.ahead ?? 0;
+  const behind = status?.behind ?? 0;
+  const published = !!status?.upstream;
+
+  return (
+    <header className="titlebar" data-tauri-drag-region>
+      <div className="tb-left" data-tauri-drag-region>
+        <span className="tb-repo" title={repo.root}>{repo.name}</span>
+        <span className="tb-sep" data-tauri-drag-region>/</span>
+        <button
+          className="tb-branch"
+          title="Switch branch… (right-click to copy)"
+          onClick={() => setOverlay('branch')}
+          onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY + 4 }); }}
+        >
+          <IconBranch />
+          <span>{branch}{detached ? ' (detached)' : ''}</span>
+        </button>
+        {published && (ahead > 0 || behind > 0) && (
+          <span className="tb-chip num" title={`${ahead} ahead, ${behind} behind ${status?.upstream}`}>
+            {behind > 0 && `↓${behind}`}{behind > 0 && ahead > 0 && ' '}{ahead > 0 && `↑${ahead}`}
+          </span>
+        )}
+        {status && status.branch && !published && status.hasCommits && <span className="tb-chip">not published</span>}
+      </div>
+      <button className="tb-goto" onClick={() => setOverlay('quickOpen')} title="Go to File (⌘P)">
+        <IconSearch /><span>Go to file…</span><kbd>⌘P</kbd>
+      </button>
+      <div className="tb-right" data-tauri-drag-region>
+        {syncing && <span className="tb-busy" aria-label="Syncing"><IconSync spin /></span>}
+        <button className="tb-btn" disabled={!canSync || !published || syncing} onClick={() => void pull()}
+          title={published ? `Pull from ${status?.upstream} (fast-forward only)` : 'No upstream to pull from'}>
+          <IconArrowDown /> Pull{behind > 0 && <span className="num"> {behind}</span>}
+        </button>
+        <button className={`tb-btn${ahead > 0 || (canSync && !published) ? ' tb-btn-accent' : ''}`} disabled={!canSync || syncing} onClick={() => void push()}
+          title={published ? `Push to ${status?.upstream}` : 'Publish this branch to origin'}>
+          <IconArrowUp /> {published ? 'Push' : 'Publish'}{published && ahead > 0 && <span className="num"> {ahead}</span>}
+        </button>
+      </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: 'Copy Branch Name', run: () => void copyBranch(branch) },
+            { label: 'Switch Branch…', run: () => setOverlay('branch') },
+          ]}
+        />
+      )}
+    </header>
+  );
+}
+
+async function copyBranch(name: string) {
+  try {
+    await navigator.clipboard.writeText(name);
+    useStore.getState().toast(`Copied "${name}"`, 'info');
+  } catch {
+    useStore.getState().toast('Could not copy branch name', 'error');
+  }
+}

@@ -1,0 +1,86 @@
+import { useEffect } from 'react';
+import { useStore } from './store';
+import { onMenu, onRepoChanged } from './ipc';
+import { installKeybindings } from './keybindings';
+import { installEditing } from './editing';
+import { ActivityBar } from './layout/ActivityBar';
+import { Sidebar } from './layout/Sidebar';
+import { EditorArea } from './layout/EditorArea';
+import { TitleBar } from './layout/TitleBar';
+import { TerminalPanel } from './terminal/TerminalPanel';
+import { useTerm } from './terminal/termState';
+import { QuickOpen } from './overlays/QuickOpen';
+import { BranchPicker } from './overlays/BranchPicker';
+import { ConfirmDialog } from './overlays/ConfirmDialog';
+import { Toasts } from './overlays/Toast';
+import { Welcome } from './Welcome';
+import { UpdateBanner, UpdateSheet, useUpdater } from './updates';
+
+export function App() {
+  const repo = useStore((s) => s.repo);
+  const sidebarVisible = useStore((s) => s.sidebarVisible);
+  const overlay = useStore((s) => s.overlay);
+  const termMax = useTerm((s) => s.open && s.maximized);
+
+  const anyDirty = useStore((s) => s.tabs.some((t) => t.dirty));
+  const updater = useUpdater();
+  const { checkNow } = updater;
+
+  useEffect(() => installKeybindings(), []);
+  useEffect(() => installEditing(), []);
+
+  useEffect(() => {
+    if (!('__TAURI_INTERNALS__' in window)) return;
+    let un: (() => void) | null = null;
+    let disposed = false;
+    onRepoChanged((e) => {
+      const s = useStore.getState();
+      if (!s.repo) return;
+      s.markChanged(e.paths);
+      void s.refreshStatus();
+      if (e.treeChanged) void s.refreshFiles();
+      s.reloadTabs(e.paths, e.gitChanged);
+    }).then((u) => { if (disposed) u(); else un = u; }).catch(() => {});
+    return () => { disposed = true; un?.(); };
+  }, []);
+
+  // Glance › Check for Updates… (sent to the focused window only).
+  useEffect(() => {
+    if (!('__TAURI_INTERNALS__' in window)) return;
+    let un: (() => void) | null = null;
+    let disposed = false;
+    onMenu((id) => { if (id === 'check-updates') void checkNow(); })
+      .then((u) => { if (disposed) u(); else un = u; }).catch(() => {});
+    return () => { disposed = true; un?.(); };
+  }, [checkNow]);
+
+  useEffect(() => {
+    document.title = repo ? `${anyDirty ? '● ' : ''}${repo.name} — Glance` : 'Glance';
+  }, [repo, anyDirty]);
+
+  return (
+    <div className={`workbench${repo && !sidebarVisible ? ' no-sidebar' : ''}${repo ? '' : ' no-repo'}`}>
+      {repo && <TitleBar />}
+      <UpdateBanner u={updater} />
+      <div className="workbench-main">
+        {repo ? (
+          <>
+            <ActivityBar />
+            {sidebarVisible && <Sidebar />}
+            <div className={`editor-column${termMax ? ' term-max' : ''}`}>
+              <EditorArea />
+              <TerminalPanel />
+            </div>
+          </>
+        ) : (
+          <Welcome />
+        )}
+      </div>
+      {repo && overlay === 'quickOpen' && <QuickOpen />}
+      {repo?.git && overlay === 'branch' && <BranchPicker />}
+      <UpdateSheet u={updater} />
+      <ConfirmDialog />
+      <Toasts />
+    </div>
+  );
+}

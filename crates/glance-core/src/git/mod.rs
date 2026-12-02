@@ -1,0 +1,9 @@
+pub mod branch;
+pub mod diff;
+pub mod numstat;
+pub mod ops;
+pub mod remote;
+pub mod resolve;
+pub mod status;
+
+pub use resolve::{git, GitCmd};

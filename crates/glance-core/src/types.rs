@@ -1,0 +1,170 @@
+//! IPC types. Mirrors glance/CONTRACT.md exactly.
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoInfo {
+    pub root: String,
+    pub name: String,
+    /// false = plain folder (no `.git`): files, search and editing work; git features are off.
+    pub git: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentRepo {
+    pub path: String,
+    pub name: String,
+    /// unix ms
+    pub opened_at: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ReadResult {
+    Text { content: String, hash: String },
+    Binary { size: u64 },
+    TooLarge { size: u64 },
+    Missing,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ChangeCode {
+    M,
+    A,
+    D,
+    R,
+    C,
+    T,
+    /// Untracked
+    U,
+    /// Conflict
+    #[serde(rename = "!")]
+    Conflict,
+}
+
+impl ChangeCode {
+    pub fn from_char(c: char) -> Option<Self> {
+        Some(match c {
+            'M' => Self::M,
+            'A' => Self::A,
+            'D' => Self::D,
+            'R' => Self::R,
+            'C' => Self::C,
+            'T' => Self::T,
+            'U' => Self::Conflict, // 'U' inside an XY pair means unmerged
+            '?' => Self::U,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Change {
+    pub path: String,
+    pub orig_path: Option<String>,
+    pub code: ChangeCode,
+}
+
+/// Added/removed line counts for one changed file (M12). `None` = binary or not counted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LineStat {
+    pub path: String,
+    pub staged: bool,
+    pub added: Option<u32>,
+    pub removed: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub branch: Option<String>,
+    pub head: Option<String>,
+    pub has_commits: bool,
+    pub upstream: Option<String>,
+    pub ahead: u32,
+    pub behind: u32,
+    pub staged: Vec<Change>,
+    pub unstaged: Vec<Change>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffSides {
+    pub original: ReadResult,
+    pub modified: ReadResult,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Branch {
+    pub name: String,
+    pub current: bool,
+    pub remote: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchOpts {
+    pub case_sensitive: bool,
+    pub regex: bool,
+    pub whole_word: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchMatch {
+    /// 1-based
+    pub line: u32,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchFile {
+    pub path: String,
+    pub matches: Vec<SearchMatch>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResult {
+    pub files: Vec<SearchFile>,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoChanged {
+    pub paths: Vec<String>,
+    pub git_changed: bool,
+    pub tree_changed: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn serde_shapes_match_contract() {
+        assert_eq!(
+            serde_json::to_value(ReadResult::TooLarge { size: 3 }).unwrap(),
+            json!({"kind":"tooLarge","size":3})
+        );
+        assert_eq!(serde_json::to_value(ReadResult::Missing).unwrap(), json!({"kind":"missing"}));
+        assert_eq!(
+            serde_json::to_value(Change { path: "b".into(), orig_path: Some("a".into()), code: ChangeCode::Conflict }).unwrap(),
+            json!({"path":"b","origPath":"a","code":"!"})
+        );
+        assert_eq!(serde_json::to_value(ChangeCode::U).unwrap(), json!("U"));
+        let s = serde_json::to_value(Status::default()).unwrap();
+        assert!(s.get("hasCommits").is_some());
+        let o: SearchOpts = serde_json::from_value(json!({"caseSensitive":true,"regex":false,"wholeWord":true})).unwrap();
+        assert!(o.case_sensitive && o.whole_word);
+        assert!(serde_json::to_value(RepoChanged::default()).unwrap().get("treeChanged").is_some());
+        assert!(serde_json::to_value(RecentRepo{path:"p".into(),name:"n".into(),opened_at:1}).unwrap().get("openedAt").is_some());
+    }
+}

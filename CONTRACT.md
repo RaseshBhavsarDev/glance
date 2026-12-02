@@ -1,0 +1,151 @@
+# IPC Contract (Rust ⇄ UI)
+
+Single source of truth for the boundary. Rust structs use `#[serde(rename_all = "camelCase")]`; tagged enums use `#[serde(tag = "kind", rename_all = "camelCase")]`. All paths are repo-relative, `/`-separated. Commands reject with a plain `String` error message that the UI shows verbatim in a toast.
+
+## Types (TypeScript; Rust mirrors exactly)
+
+```ts
+export interface RepoInfo { root: string; name: string }
+export interface RecentRepo { path: string; name: string; openedAt: number } // unix ms
+
+export type ReadResult =
+  | { kind: 'text'; content: string }
+  | { kind: 'binary'; size: number }
+  | { kind: 'tooLarge'; size: number }   // > 2 MB
+  | { kind: 'missing' };                 // e.g. no HEAD version, deleted file
+
+// Status letter as Cursor shows it. Untracked = 'U'. Conflict = '!'.
+export type ChangeCode = 'M' | 'A' | 'D' | 'R' | 'C' | 'T' | 'U' | '!';
+export interface Change { path: string; origPath: string | null; code: ChangeCode }
+
+export interface Status {
+  branch: string | null;     // null when detached
+  head: string | null;       // short oid; null when repo has no commits
+  hasCommits: boolean;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  staged: Change[];          // index vs HEAD
+  unstaged: Change[];        // worktree vs index, plus untracked (code 'U')
+}
+
+export interface DiffSides { original: ReadResult; modified: ReadResult }
+
+export interface Branch { name: string; current: boolean; remote: boolean } // remote names like "origin/feat"
+
+export interface SearchOpts { caseSensitive: boolean; regex: boolean; wholeWord: boolean }
+export interface SearchMatch { line: number; text: string }              // line is 1-based
+export interface SearchFile { path: string; matches: SearchMatch[] }
+export interface SearchResult { files: SearchFile[]; truncated: boolean } // cap 2000 matches
+
+export interface RepoChanged { paths: string[]; gitChanged: boolean; treeChanged: boolean }
+```
+
+## Commands (`invoke(name, args)`; arg keys camelCase)
+
+| Command | Args | Returns |
+|---|---|---|
+| `pick_folder` | – | `string \| null` (native folder dialog) |
+| `open_repo` | `{ path }` | `RepoInfo` (also records recent, starts watcher) |
+| `recent_repos` | – | `RecentRepo[]` (max 10, newest first) |
+| `list_files` | – | `string[]` (tracked + untracked, not ignored) |
+| `read_file` | `{ path }` | `ReadResult` |
+| `status` | – | `Status` |
+| `diff_sides` | `{ path, staged, origPath }` | `DiffSides` (staged: HEAD↔index; unstaged: index↔worktree; untracked: missing↔worktree; renames read original from `origPath`) |
+| `stage` / `unstage` / `discard` | `{ paths: string[] }` | `void` (discard: tracked → `git restore`, untracked → macOS Trash) |
+| `commit` | `{ message, stageAll }` | `string` (new short oid) |
+| `branches` | – | `Branch[]` |
+| `switch_branch` | `{ name }` | `void` (remote `origin/x` → `git switch x`) |
+| `pull` / `push` | – | `string` (git's summary output) |
+| `search` | `{ query, opts }` | `SearchResult` |
+| `open_in_editor` | `{ path, line: number \| null }` | `void` (`open -a Cursor`; fallback: reveal in Finder) |
+| `open_in_terminal` | – | `void` (`open -a Terminal <repo root>`) |
+| `read_image` | `{ path }` | `string` — `data:` URL. Path must resolve inside the repo (symlinks included); png/jpg/jpeg/gif/webp/svg/avif/bmp/ico by extension **and** magic bytes (svg: text starting `<svg`/`<?xml`, served as `image/svg+xml`, only ever used in `<img>`); max 10 MB. |
+| `open_url` | `{ url }` | `void` — `http://`/`https://` only (no whitespace/control chars, host required); `/usr/bin/open <url>` as an argv arg, never a shell. |
+
+## Windows
+
+Each window has its own repo. Rust keeps one open repo per window label, and every command acts on the repo of the window that called it. `repo-changed` and `menu` events go only to the window concerned: the watcher's window, or the focused window for menu shortcuts. Closing a window drops its repo and stops its watcher. **New Window** (⌘⇧N) and **Close Window** (⌘⇧W) are handled entirely in Rust and never reach the UI. The welcome screen's New Window button calls `new_window_cmd` (no arguments, returns nothing).
+
+## Events (Rust → UI)
+
+- `repo-changed` with `RepoChanged`: debounced (~150 ms) file-watcher batch.
+- `menu` with a string id from the native menu: `open-folder` ⌘O · `quick-open` ⌘P · `view-explorer` ⌘⇧E · `view-search` ⌘⇧F · `view-scm` ⌃⇧G · `toggle-sidebar` ⌘B · `close-tab` ⌘W · `prev-tab` ⌘⇧[ · `next-tab` ⌘⇧] · `next-change` F7 · `prev-change` ⇧F7 · `toggle-diff-mode` (no shortcut) · `open-terminal` ⌃` · `md-preview` ⌘⇧V · `md-preview-side` (no menu accelerator; the ⌘K V chord is handled in the webview).
+
+The native menu also includes the standard App menu (About, Hide, Quit) and the Edit menu (Copy, Select All, …). Without the Edit menu, ⌘C doesn't work in a macOS webview. ⌘F, ⌃G, ⌘↵ and ⌘K V are handled inside the UI, not the menu. The Edit menu must not define ⌘⇧V (Paste and Match Style).
+
+
+## M10 Light editing (added 30 Nov)
+
+**Type change:** `ReadResult` text variant gains a hash: `{ kind: 'text'; content: string; hash: string }`, where `hash` is the SHA-256 hex of the file's bytes on disk. `diff_sides` returns this hash on the worktree side.
+
+| Command | Args | Returns |
+|---|---|---|
+| `write_file` | `{ path, content, expectedHash: string \| null }` | `{ hash: string }`. If the on-disk hash ≠ `expectedHash`, rejects with a message starting `CONFLICT:`. `null` means overwrite or create. Atomic: write a temp file in the same folder, fsync, then rename. Keeps the file's permissions. If the existing file used CRLF line endings, `\n` is converted back to `\r\n`. Refuses paths outside the repo, inside `.git/`, through symlinks that leave the repo, or content over 10 MB. |
+| `create_file` | `{ path }` | `void` (fails if it already exists) |
+| `create_dir` | `{ path }` | `void` |
+| `rename_path` | `{ from, to }` | `void` (fails if `to` exists) |
+| `duplicate_path` | `{ path }` | `string`, the new path (`name copy.ext`, `name copy 2.ext`, …) |
+| `delete_paths` | `{ paths: string[] }` | `void` (always to the macOS Trash, never a permanent delete) |
+| `reveal_in_finder` | `{ path }` | `void` (`open -R`) |
+| `set_dirty` | `{ dirty: boolean }` | `void` (tells Rust whether the calling window has unsaved tabs) |
+| `confirm_close` | – | `void` (UI has resolved unsaved changes; close the calling window) |
+| `confirm_quit` | – | `void` (UI has resolved unsaved changes; quit the app) |
+
+All paths are repo-relative and go through the same rules as reads (inside the root, no `.git/`, no symlink escape).
+
+**Close and quit flow:**
+1. A window close is requested and that window is dirty. Rust prevents it and emits `close-requested` to that window.
+2. The UI asks Save / Don't Save / Cancel. If the user doesn't cancel, the UI calls `confirm_close`.
+3. ⌘Q (or a quit request) with any dirty window: Rust prevents the exit and emits `quit-requested` to the first dirty window. The UI resolves it, then calls `confirm_quit`. If the user cancels, nothing happens.
+
+**New menu ids** (sent to the focused window as `menu` events):
+- File menu: `save` ⌘S · `save-all` ⌥⌘S · `new-file` ⌘N · `new-folder` (no shortcut) · `toggle-auto-save` (shows "Auto Save")
+- View menu: `toggle-read-only` (shows "Read-Only Mode")
+- `undo` ⌘Z · `redo` ⌘⇧Z: these replace the predefined Undo/Redo, so CodeMirror's own history handles them.
+
+## M11 Built-in terminal (added 30 Nov)
+
+Each window has its own terminal sessions; ids are unique app-wide.
+
+| Command | Args | Returns |
+|---|---|---|
+| `terminal_spawn` | `{ cols, rows, onData: Channel }` | `number` (id). Starts `$SHELL -l` (fallback `/bin/zsh`) in the window's repo root with `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=Glance`, and `LANG=en_US.UTF-8` if LANG is unset. Output bytes stream over `onData` as **raw binary** (an ArrayBuffer in JS, using `InvokeResponseBody::Raw`), batched about every 8 ms or 64 KB. |
+| `terminal_write` | `{ id, data: string }` | `void` (UTF-8 keystrokes or a paste) |
+| `terminal_resize` | `{ id, cols, rows }` | `void` |
+| `terminal_kill` | `{ id }` | `void` (SIGHUP to the process group, then SIGKILL after 1 s) |
+| `terminal_busy` | – | `number[]`: ids in the calling window whose foreground process group isn't the shell (something is running) |
+
+**Events:**
+- `terminal-exit` `{ id, code: number \| null }` goes to the owning window when the shell exits.
+
+**Lifecycle:**
+- Closing a window kills its sessions. App exit kills all of them.
+- A window's close or quit needs confirming if it's dirty **or** has a busy terminal; the same `close-requested` / `quit-requested` flow as M10 applies. The UI checks `terminal_busy` itself and words the prompt to match.
+- Terminal commands use the same per-window repo root. With no repo open, `terminal_spawn` starts in the home folder.
+
+**Menu ids:**
+- `toggle-terminal` Ctrl+` (View menu)
+- `new-terminal` Ctrl+Shift+`
+- `open-terminal` (external macOS Terminal) moves to Cmd+Shift+C, labelled "Open in External Terminal".
+
+## M12 additions
+
+| Command | Args | Returns | Notes |
+|---|---|---|---|
+| `line_stats` | — | `LineStat[]` | `{ path, staged, added: number\|null, removed: number\|null }`. Staged from `git diff --cached --numstat -z`, unstaged from `git diff --numstat -z`, untracked counted from disk (≤300 files, ≤2 MB each). `null` = binary or not counted. Called quietly after every `status()`. |
+
+"Changed N ago" times come from `repo-changed` events in the UI (no new command); they cover changes seen since the repo was opened.
+
+### Plain folders (M12)
+
+- `RepoInfo` gains `git: boolean`. `open_repo` accepts any folder; `git: false` when it isn't inside a repository.
+- `init_repo` — no args, returns nothing. Runs `git init` in the open plain folder; errors if it is already a repository.
+- `list_files` / `search` work for plain folders (directory walk / `git grep --no-index`). `status`, `diff_sides`, `stage`, … still need a repository; the UI doesn't call them when `git` is false.
+
+## M9 additions: in-app updates
+
+- Plugins: `tauri-plugin-updater` and `tauri-plugin-process`, called directly from the UI (`src/updates.tsx`). No new Glance commands. Capabilities: `updater:allow-check`, `updater:allow-download-and-install`, `process:allow-restart`.
+- Endpoint: `https://github.com/RaseshBhavsarDev/glance/releases/latest/download/latest.json`. Updates must be signed with the key whose public half is `plugins.updater.pubkey` in `tauri.conf.json` (written by `scripts/release.sh` on the first release).
+- **Menu id:** `check-updates` (Glance menu, "Check for Updates…"). Sent to the focused window, or to any window if none is focused.
+- Settings live in the webview's `localStorage` (`glance.update.*`): auto-check on/off, last check, snooze, skipped version. Windows stay in sync through `storage` events.

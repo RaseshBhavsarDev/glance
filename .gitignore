@@ -1,0 +1,9 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/schemas/
+release/
+backups/
+.DS_Store
+*.log
+.env*

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Google Search Console: same tag as the Pipelines site. If Search Console shows a different
+     content value when you add https://raseshbhavsardev.github.io/glance/, replace it here. -->
+<meta name="google-site-verification" content="XsmvSt-8OTrYvbQAIte9hJZWptbAomKPCadDlLUPouY" />
+<title>Glance – lightweight Mac app to review AI-written code and commit it</title>
+<meta name="description" content="Glance is a free, open-source Mac app for reviewing code that AI wrote and committing it. Browse the codebase, read every change as a clear diff, stage and commit, all in a light native app with Cursor's layout and shortcuts and no AI of its own.">
+<meta name="keywords" content="code review app, review AI code, git client Mac, diff viewer, lightweight Cursor alternative, Claude Code, macOS, Tauri, open source">
+<link rel="canonical" href="https://raseshbhavsardev.github.io/glance/">
+<link rel="icon" type="image/png" href="img/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Glance – review AI-written code and commit it, on your Mac">
+<meta property="og:description" content="Browse the code, review the changes, commit them. One light native app with Cursor's layout and shortcuts. Free and open source.">
+<meta property="og:url" content="https://raseshbhavsardev.github.io/glance/">
+<meta property="og:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Glance","operatingSystem":"macOS 11+","applicationCategory":"DeveloperApplication","description":"Lightweight Mac app to review AI-written code and commit it.","softwareVersion":"0.2.0","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Rasesh Bhavsar","url":"https://github.com/RaseshBhavsarDev"},"downloadUrl":"https://github.com/RaseshBhavsarDev/glance/releases/latest","codeRepository":"https://github.com/RaseshBhavsarDev/glance"}
+</script>
+<style>
+  :root { --bg:#0e0f13; --fg:#f2f2f7; --muted:#a1a1a8; --card:#15161a; --line:rgba(255,255,255,.08); --accent:#4c8dff; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; background: radial-gradient(1200px 600px at 50% -200px, #1b2a52 0%, var(--bg) 60%); color: var(--fg); }
+  a { color: var(--accent); text-decoration: none; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+  nav { display:flex; align-items:center; gap:10px; padding:20px 0; font-weight:600; }
+  nav img { width:28px; height:28px; }
+  nav .sp { flex:1; }
+  nav a.gh { color: var(--muted); font-weight:500; }
+  header { text-align:center; padding: 56px 0 36px; }
+  header img.logo { width: 96px; height: 96px; }
+  h1 { font-size: clamp(32px, 5vw, 52px); line-height:1.1; margin: 16px 0 12px; letter-spacing: -1px; }
+  .sub { color: var(--muted); font-size: 19px; max-width: 700px; margin: 0 auto 28px; }
+  .cta { display:inline-flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .btn { display:inline-flex; align-items:center; gap:8px; padding: 12px 22px; border-radius: 10px; font-weight:600; }
+  .btn.primary { background: var(--accent); color:#0b0d12; }
+  .btn.ghost { border:1px solid var(--line); color: var(--fg); }
+  .note { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  .shot { margin: 40px auto 0; border-radius: 12px; overflow:hidden; border:1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .shot img { display:block; width:100%; height:auto; }
+  section { padding: 64px 0 0; }
+  h2 { font-size: 28px; margin: 0 0 20px; text-align:center; letter-spacing:-.3px; }
+  .lead { color: var(--muted); text-align:center; max-width: 720px; margin: -8px auto 24px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:16px; }
+  .f { background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .f b { display:block; margin-bottom:4px; }
+  .f span { color: var(--muted); font-size: 15px; }
+  .two { display:grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .two figure { margin:0; }
+  .two figcaption { color: var(--muted); font-size: 14px; text-align:center; margin-top: 8px; }
+  .two img { width:100%; border-radius: 10px; border:1px solid var(--line); }
+  table { margin: 0 auto; border-collapse: collapse; color: var(--muted); font-size: 15px; }
+  td { padding: 6px 14px; border-bottom: 1px solid var(--line); }
+  td:first-child { color: var(--fg); }
+  kbd { font: 13px "SF Mono", Menlo, monospace; background: var(--card); border:1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--fg); }
+  ol { max-width: 720px; margin: 0 auto; color: var(--muted); }
+  ol li { margin-bottom: 10px; } ol b { color: var(--fg); }
+  code { background: var(--card); padding: 2px 6px; border-radius: 5px; font-size: 14px; }
+  footer { text-align:center; color: var(--muted); font-size: 14px; padding: 64px 0 40px; }
+  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } .wrap { padding: 0 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><img src="img/icon.png" alt=""> Glance <span class="sp"></span><a class="gh" href="https://github.com/RaseshBhavsarDev/glance">GitHub</a></nav>
+  <header>
+    <img class="logo" src="img/icon.png" alt="Glance app icon">
+    <h1>AI writes the code.<br>You review it and commit.</h1>
+    <p class="sub">Glance is a small, native-feeling Mac app for exactly that job: browse the codebase, read every change as a clear diff, stage and commit. It looks and navigates like Cursor, without the weight and without another AI in the way.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/RaseshBhavsarDev/glance/releases/latest">Download for Mac (.dmg)</a>
+      <a class="btn ghost" href="https://github.com/RaseshBhavsarDev/glance">View source on GitHub</a>
+    </div>
+    <div class="note">Free and open source (MIT) · macOS 11+ · Apple Silicon</div>
+    <div class="shot"><img src="img/dark.png" alt="Glance showing changed files as cards with +/− counts next to a side-by-side diff" width="1280" height="800"></div>
+  </header>
+
+  <section>
+    <h2>Browse, review, commit</h2>
+    <p class="lead">Everything between "the AI finished" and "it's committed", in one window.</p>
+    <div class="grid">
+      <div class="f"><b>Changes you can scan</b><span>Every changed file as a card: status, +/− counts, a change bar and how long ago it changed.</span></div>
+      <div class="f"><b>Clear diffs</b><span>Side by side or inline, with <kbd>F7</kbd> to jump to the next change. Renames, deletions and binaries handled.</span></div>
+      <div class="f"><b>Stage and commit</b><span>Tick to stage, write the message, <kbd>⌘↵</kbd>. Discards always ask first and go to the Trash.</span></div>
+      <div class="f"><b>Live while the AI works</b><span>Edits from Claude, Cursor or anything else show up on their own, in about half a second.</span></div>
+      <div class="f"><b>The whole codebase</b><span>File tree, quick open <kbd>⌘P</kbd> and search across files <kbd>⌘⇧F</kbd>, next to the diff.</span></div>
+      <div class="f"><b>Branches and sync</b><span>Switch branch, pull and push from the title bar, using your own git, SSH keys and credentials.</span></div>
+      <div class="f"><b>Small fixes in place</b><span>Fix a typo while you review, even inside a diff. Saving checks the AI hasn't changed the file underneath you.</span></div>
+      <div class="f"><b>Markdown and terminal</b><span>Rendered Markdown with diagrams <kbd>⌘⇧V</kbd>, and your own shell in a built-in terminal <kbd>⌃`</kbd>.</span></div>
+      <div class="f"><b>Light on your Mac</b><span>A Tauri app on macOS's own WebKit: around 100 MB with a repo open, where Cursor uses gigabytes.</span></div>
+      <div class="f"><b>No AI, no tracking</b><span>No accounts, no telemetry. The only network calls are your own pull and push, plus an optional daily update check.</span></div>
+      <div class="f"><b>Updates when you want them</b><span>New versions appear as a quiet banner. Install in one click, remind me later, or skip. Signed, and never forced.</span></div>
+      <div class="f"><b>Folders without git</b><span>Open any folder to browse, search and edit, and turn it into a repo with one click when you're ready.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Cursor's shortcuts, already in your fingers</h2>
+    <table>
+      <tr><td>Quick open</td><td><kbd>⌘P</kbd></td><td>Search across files</td><td><kbd>⌘⇧F</kbd></td></tr>
+      <tr><td>Source Control</td><td><kbd>⌃⇧G</kbd></td><td>Toggle sidebar</td><td><kbd>⌘B</kbd></td></tr>
+      <tr><td>Next / previous change</td><td><kbd>F7</kbd> <kbd>⇧F7</kbd></td><td>Commit</td><td><kbd>⌘↵</kbd></td></tr>
+      <tr><td>Markdown preview</td><td><kbd>⌘⇧V</kbd></td><td>Terminal</td><td><kbd>⌃`</kbd></td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Light and dark, like the rest of macOS</h2>
+    <div class="two">
+      <figure><img src="img/dark.png" alt="Glance in dark mode" loading="lazy"><figcaption>Dark</figcaption></figure>
+      <figure><img src="img/light.png" alt="Glance in light mode" loading="lazy"><figcaption>Light</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Set up in a minute</h2>
+    <ol>
+      <li><b>Download</b> the .dmg from the <a href="https://github.com/RaseshBhavsarDev/glance/releases/latest">latest release</a> and drag Glance to Applications. The app isn't notarized yet, so the first time right-click it and choose Open.</li>
+      <li><b>Open a folder</b> with <kbd>⌘O</kbd>. Any git repo works; Glance uses the git already on your Mac.</li>
+      <li><b>Let the AI work.</b> Changes appear in Source Control as they happen. Review, stage, commit, push.</li>
+      <li><b>Stay current.</b> When a new version ships, Glance offers it inside the app. You decide when, or whether, to install.</li>
+    </ol>
+  </section>
+
+  <footer>
+    Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a> · Fork it and build your own.
+  </footer>
+</div>
+</body>
+</html>

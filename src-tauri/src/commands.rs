@@ -1,0 +1,435 @@
+//! Thin #[tauri::command] wrappers. All git/fs work runs on a blocking thread.
+use glance_core::git::{branch, diff, numstat, ops, remote, status as st};
+use glance_core::watcher::WatchHandle;
+use glance_core::{
+    edit, fs, recent, repo, search as gsearch, Branch, DiffSides, LineStat, ReadResult, RecentRepo, RepoInfo, SearchOpts,
+    SearchResult, Status,
+};
+use std::path::PathBuf;
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
+
+struct OpenRepo {
+    root: PathBuf,
+    _watcher: Option<WatchHandle>,
+}
+
+/// One open repo per window, keyed by window label.
+#[derive(Default)]
+pub struct AppState {
+    repos: Mutex<HashMap<String, OpenRepo>>,
+    /// Windows that have unsaved tabs (set by the UI via `set_dirty`).
+    dirty: Mutex<HashSet<String>>,
+    /// Windows whose close the UI has confirmed (`confirm_close`).
+    close_allowed: Mutex<HashSet<String>>,
+    quit_allowed: AtomicBool,
+}
+
+impl AppState {
+    pub(crate) fn root(&self, window: &WebviewWindow) -> Result<PathBuf, String> {
+        self.repos
+            .lock()
+            .map_err(|_| "Internal state error".to_string())?
+            .get(window.label())
+            .map(|r| r.root.clone())
+            .ok_or_else(|| "No repository is open.".to_string())
+    }
+
+    /// Drop a closed window's repo (stops its watcher).
+    pub fn forget(&self, label: &str) {
+        if let Ok(mut m) = self.repos.lock() {
+            m.remove(label);
+        }
+        if let Ok(mut d) = self.dirty.lock() {
+            d.remove(label);
+        }
+        if let Ok(mut c) = self.close_allowed.lock() {
+            c.remove(label);
+        }
+    }
+
+    /// Should this window's close be held back for the unsaved-changes prompt?
+    /// `busy`: the window has a terminal running something (M11).
+    pub fn must_hold_close(&self, label: &str, busy: bool) -> bool {
+        if self.quit_allowed.load(Ordering::SeqCst) {
+            return false;
+        }
+        let dirty = self.dirty.lock().map(|d| d.contains(label)).unwrap_or(false);
+        let allowed = self.close_allowed.lock().map(|c| c.contains(label)).unwrap_or(false);
+        (dirty || busy) && !allowed
+    }
+
+    /// If quitting must be held back, the dirty or terminal-busy window to ask (first by label order).
+    pub fn quit_blocker(&self, app: &AppHandle, busy: impl Fn(&str) -> bool) -> Option<String> {
+        if self.quit_allowed.load(Ordering::SeqCst) {
+            return None;
+        }
+        let d = self.dirty.lock().ok()?;
+        let mut open: Vec<String> = app
+            .webview_windows()
+            .into_keys()
+            .filter(|l| d.contains(l) || busy(l))
+            .collect();
+        open.sort();
+        open.into_iter().next()
+    }
+}
+
+type R<T> = Result<T, String>;
+
+async fn blocking<T, F>(f: F) -> R<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> R<T> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+fn data_dir(app: &AppHandle) -> R<PathBuf> {
+    app.path().app_data_dir().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn pick_folder(app: AppHandle) -> R<Option<String>> {
+    blocking(move || {
+        Ok(app
+            .dialog()
+            .file()
+            .set_title("Open Folder")
+            .blocking_pick_folder()
+            .and_then(|p| p.into_path().ok())
+            .map(|p| p.to_string_lossy().into_owned()))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn open_repo(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    path: String,
+) -> R<RepoInfo> {
+    let app2 = app.clone();
+    let label = window.label().to_string();
+    let target = label.clone();
+    let (root, info, watcher) = blocking(move || {
+        let (root, info) = repo::open(std::path::Path::new(&path))?;
+        if let Ok(dir) = data_dir(&app2) {
+            let _ = recent::add(&dir, &info.root, &info.name);
+        }
+        let emitter = app2.clone();
+        // A watcher failure shouldn't block opening the repo.
+        let watcher = glance_core::watcher::watch(&root, move |ev| {
+            let _ = emitter.emit_to(target.as_str(), "repo-changed", ev);
+        })
+        .map_err(|e| eprintln!("watcher: {e}"))
+        .ok();
+        Ok((root, info, watcher))
+    })
+    .await?;
+    let mut guard = state.repos.lock().map_err(|_| "Internal state error".to_string())?;
+    guard.insert(label, OpenRepo { root, _watcher: watcher }); // old watcher dropped → stopped
+    drop(guard);
+    let _ = window.set_title(&format!("{} — Glance", info.name));
+    Ok(info)
+}
+
+#[tauri::command]
+pub async fn recent_repos(app: AppHandle) -> R<Vec<RecentRepo>> {
+    blocking(move || Ok(recent::load(&data_dir(&app)?))).await
+}
+
+/// `git init` the open plain folder (M12). The UI re-opens the folder afterwards.
+#[tauri::command]
+pub async fn init_repo(window: WebviewWindow, state: State<'_, AppState>) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || repo::init(&root)).await
+}
+
+#[tauri::command]
+pub async fn list_files(window: WebviewWindow, state: State<'_, AppState>) -> R<Vec<String>> {
+    let root = state.root(&window)?;
+    blocking(move || fs::list_files(&root)).await
+}
+
+#[tauri::command]
+pub async fn read_file(window: WebviewWindow, state: State<'_, AppState>, path: String) -> R<ReadResult> {
+    let root = state.root(&window)?;
+    blocking(move || fs::read_file(&root, &path)).await
+}
+
+#[tauri::command]
+pub async fn status(window: WebviewWindow, state: State<'_, AppState>) -> R<Status> {
+    let root = state.root(&window)?;
+    blocking(move || st::status(&root)).await
+}
+
+/// Added/removed line counts per changed file (M12 Changes cards).
+#[tauri::command]
+pub async fn line_stats(window: WebviewWindow, state: State<'_, AppState>) -> R<Vec<LineStat>> {
+    let root = state.root(&window)?;
+    blocking(move || numstat::line_stats(&root)).await
+}
+
+#[tauri::command]
+pub async fn diff_sides(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    path: String,
+    staged: bool,
+    orig_path: Option<String>,
+) -> R<DiffSides> {
+    let root = state.root(&window)?;
+    blocking(move || diff::diff_sides(&root, &path, staged, orig_path.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn stage(window: WebviewWindow, state: State<'_, AppState>, paths: Vec<String>) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || ops::stage(&root, &paths)).await
+}
+
+#[tauri::command]
+pub async fn unstage(window: WebviewWindow, state: State<'_, AppState>, paths: Vec<String>) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || ops::unstage(&root, &paths)).await
+}
+
+#[tauri::command]
+pub async fn discard(window: WebviewWindow, state: State<'_, AppState>, paths: Vec<String>) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || ops::discard(&root, &paths)).await
+}
+
+#[tauri::command]
+pub async fn commit(window: WebviewWindow, state: State<'_, AppState>, message: String, stage_all: bool) -> R<String> {
+    let root = state.root(&window)?;
+    blocking(move || ops::commit(&root, &message, stage_all)).await
+}
+
+#[tauri::command]
+pub async fn branches(window: WebviewWindow, state: State<'_, AppState>) -> R<Vec<Branch>> {
+    let root = state.root(&window)?;
+    blocking(move || branch::branches(&root)).await
+}
+
+#[tauri::command]
+pub async fn switch_branch(window: WebviewWindow, state: State<'_, AppState>, name: String) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || branch::switch(&root, &name)).await
+}
+
+#[tauri::command]
+pub async fn pull(window: WebviewWindow, state: State<'_, AppState>) -> R<String> {
+    let root = state.root(&window)?;
+    blocking(move || remote::pull(&root)).await
+}
+
+#[tauri::command]
+pub async fn push(window: WebviewWindow, state: State<'_, AppState>) -> R<String> {
+    let root = state.root(&window)?;
+    blocking(move || remote::push(&root)).await
+}
+
+#[tauri::command]
+pub async fn search(window: WebviewWindow, state: State<'_, AppState>, query: String, opts: SearchOpts) -> R<SearchResult> {
+    let root = state.root(&window)?;
+    blocking(move || gsearch::search(&root, &query, opts)).await
+}
+
+#[tauri::command]
+pub async fn open_in_editor(window: WebviewWindow, state: State<'_, AppState>, path: String, line: Option<u32>) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || {
+        let abs = fs::resolve_inside(&root, &path)?.ok_or_else(|| format!("{path} does not exist"))?;
+        open_external(&abs, line)
+    })
+    .await
+}
+
+/// Repo image as a `data:` URL (Markdown preview). Guarded: inside repo, image type, ≤ 10 MB.
+#[tauri::command]
+pub async fn read_image(window: WebviewWindow, state: State<'_, AppState>, path: String) -> R<String> {
+    let root = state.root(&window)?;
+    blocking(move || glance_core::media::read_image(&root, &path)).await
+}
+
+/// Open an http(s) URL in the default browser. Never a shell; other schemes rejected.
+#[tauri::command]
+pub async fn open_url(url: String) -> R<()> {
+    blocking(move || {
+        let url = glance_core::media::validate_url(&url)?.to_string();
+        #[cfg(target_os = "macos")]
+        let ok = run_ok(std::process::Command::new("/usr/bin/open").arg(&url));
+        #[cfg(not(target_os = "macos"))]
+        let ok = run_ok(std::process::Command::new("xdg-open").arg(&url));
+        if ok { Ok(()) } else { Err(format!("Could not open {url}")) }
+    })
+    .await
+}
+
+/// Open macOS Terminal in the repo root (a directory, so nothing is executed).
+#[tauri::command]
+pub async fn open_in_terminal(window: WebviewWindow, state: State<'_, AppState>) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || {
+        #[cfg(target_os = "macos")]
+        let ok = run_ok(std::process::Command::new("/usr/bin/open").args(["-a", "Terminal"]).arg(&root));
+        #[cfg(not(target_os = "macos"))]
+        let ok = run_ok(std::process::Command::new("x-terminal-emulator").current_dir(&root));
+        if ok { Ok(()) } else { Err("Could not open Terminal.".to_string()) }
+    })
+    .await
+}
+
+fn run_ok(cmd: &mut std::process::Command) -> bool {
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "macos")]
+fn open_external(abs: &std::path::Path, line: Option<u32>) -> R<()> {
+    use std::process::Command;
+    // With a line: Cursor's URL handler jumps straight to it.
+    if let Some(l) = line {
+        let url = format!("cursor://file{}:{}", percent_encode(&abs.to_string_lossy()), l);
+        if run_ok(Command::new("/usr/bin/open").arg(&url)) {
+            return Ok(());
+        }
+    }
+    if run_ok(Command::new("/usr/bin/open").args(["-a", "Cursor"]).arg(abs)) {
+        return Ok(());
+    }
+    // Never plain `open <file>`: for .app/.command/.terminal/.webloc etc. that
+    // launches/executes repo content. Reveal in Finder instead.
+    if run_ok(Command::new("/usr/bin/open").arg("-R").arg(abs)) {
+        return Ok(());
+    }
+    Err(format!("Could not open {}", abs.display()))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn open_external(abs: &std::path::Path, _line: Option<u32>) -> R<()> {
+    if run_ok(std::process::Command::new("xdg-open").arg(abs)) {
+        Ok(())
+    } else {
+        Err(format!("Could not open {}", abs.display()))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn percent_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+// ---- M10 light editing ----
+
+#[tauri::command]
+pub async fn write_file(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    path: String,
+    content: String,
+    expected_hash: Option<String>,
+) -> R<WriteResult> {
+    let root = state.root(&window)?;
+    blocking(move || {
+        let hash = edit::write_file(&root, &path, &content, expected_hash.as_deref())?;
+        Ok(WriteResult { hash })
+    })
+    .await
+}
+
+#[derive(serde::Serialize)]
+pub struct WriteResult {
+    hash: String,
+}
+
+#[tauri::command]
+pub async fn create_file(window: WebviewWindow, state: State<'_, AppState>, path: String) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || edit::create_file(&root, &path)).await
+}
+
+#[tauri::command]
+pub async fn create_dir(window: WebviewWindow, state: State<'_, AppState>, path: String) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || edit::create_dir(&root, &path)).await
+}
+
+#[tauri::command]
+pub async fn rename_path(window: WebviewWindow, state: State<'_, AppState>, from: String, to: String) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || edit::rename_path(&root, &from, &to)).await
+}
+
+#[tauri::command]
+pub async fn duplicate_path(window: WebviewWindow, state: State<'_, AppState>, path: String) -> R<String> {
+    let root = state.root(&window)?;
+    blocking(move || edit::duplicate_path(&root, &path)).await
+}
+
+#[tauri::command]
+pub async fn delete_paths(window: WebviewWindow, state: State<'_, AppState>, paths: Vec<String>) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || edit::delete_paths(&root, &paths)).await
+}
+
+#[tauri::command]
+pub async fn reveal_in_finder(window: WebviewWindow, state: State<'_, AppState>, path: String) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || {
+        // "." or "" = the repo root itself.
+        let abs = if path == "." || path.is_empty() { root.clone() } else { edit::existing(&root, &path)? };
+        #[cfg(target_os = "macos")]
+        let ok = run_ok(std::process::Command::new("/usr/bin/open").arg("-R").arg(&abs));
+        #[cfg(not(target_os = "macos"))]
+        let ok = run_ok(std::process::Command::new("xdg-open").arg(abs.parent().unwrap_or(&abs)));
+        if ok { Ok(()) } else { Err(format!("Could not reveal {path}")) }
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn set_dirty(window: WebviewWindow, state: State<'_, AppState>, dirty: bool) -> R<()> {
+    let mut d = state.dirty.lock().map_err(|_| "Internal state error".to_string())?;
+    if dirty {
+        d.insert(window.label().to_string());
+    } else {
+        d.remove(window.label());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn confirm_close(window: WebviewWindow, state: State<'_, AppState>) -> R<()> {
+    state
+        .close_allowed
+        .lock()
+        .map_err(|_| "Internal state error".to_string())?
+        .insert(window.label().to_string());
+    window.close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn confirm_quit(app: AppHandle, state: State<'_, AppState>) -> R<()> {
+    state.quit_allowed.store(true, Ordering::SeqCst);
+    app.exit(0);
+    Ok(())
+}
