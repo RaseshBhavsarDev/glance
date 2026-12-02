@@ -67,7 +67,7 @@ pub fn run() {
                 "new-window" => new_window(app),
                 // Goes to the focused window, or to any window when none is focused
                 // (e.g. chosen right after the app comes to the front).
-                "check-updates" => {
+                "about" | "check-updates" => {
                     let label = focused_label(app).or_else(|| app.webview_windows().into_keys().next());
                     if let Some(label) = label {
                         let _ = app.emit_to(label.as_str(), "menu", id.to_string());

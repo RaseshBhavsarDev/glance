@@ -1,5 +1,5 @@
 //! Native menu. Custom items emit a `menu` event with their id (see CONTRACT.md).
-use tauri::menu::{AboutMetadata, Menu, MenuItem, MenuItemBuilder, SubmenuBuilder};
+use tauri::menu::{Menu, MenuItem, MenuItemBuilder, SubmenuBuilder};
 use tauri::{AppHandle, Runtime};
 
 pub const IDS: &[&str] = &[
@@ -40,7 +40,8 @@ fn item<R: Runtime>(app: &AppHandle<R>, id: &str, label: &str, accel: Option<&st
 
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let app_menu = SubmenuBuilder::new(app, "Glance")
-        .about(Some(AboutMetadata { name: Some("Glance".into()), ..Default::default() }))
+        // Custom About (our own sheet with version, credit and link), like Pipelines.
+        .item(&item(app, "about", "About Glance", None)?)
         .item(&item(app, "check-updates", "Check for Updates…", None)?)
         .separator()
         .services()

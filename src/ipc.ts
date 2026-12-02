@@ -53,7 +53,7 @@ export type MenuId =
   // M11
   | 'toggle-terminal' | 'new-terminal'
   // M9
-  | 'check-updates';
+  | 'check-updates' | 'about';
 
 export interface WriteResult { hash: string }
 

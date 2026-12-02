@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from './store';
 import { onMenu, onRepoChanged } from './ipc';
 import { installKeybindings } from './keybindings';
@@ -15,6 +15,7 @@ import { ConfirmDialog } from './overlays/ConfirmDialog';
 import { Toasts } from './overlays/Toast';
 import { Welcome } from './Welcome';
 import { UpdateBanner, UpdateSheet, useUpdater } from './updates';
+import { About } from './overlays/About';
 
 export function App() {
   const repo = useStore((s) => s.repo);
@@ -25,6 +26,7 @@ export function App() {
   const anyDirty = useStore((s) => s.tabs.some((t) => t.dirty));
   const updater = useUpdater();
   const { checkNow } = updater;
+  const [showAbout, setShowAbout] = useState(() => new URLSearchParams(location.search).has('about'));
 
   useEffect(() => installKeybindings(), []);
   useEffect(() => installEditing(), []);
@@ -44,12 +46,15 @@ export function App() {
     return () => { disposed = true; un?.(); };
   }, []);
 
-  // Glance › Check for Updates… (sent to the focused window only).
+  // Glance › About Glance and Check for Updates… (sent to the focused window only).
   useEffect(() => {
     if (!('__TAURI_INTERNALS__' in window)) return;
     let un: (() => void) | null = null;
     let disposed = false;
-    onMenu((id) => { if (id === 'check-updates') void checkNow(); })
+    onMenu((id) => {
+      if (id === 'check-updates') void checkNow();
+      if (id === 'about') setShowAbout(true);
+    })
       .then((u) => { if (disposed) u(); else un = u; }).catch(() => {});
     return () => { disposed = true; un?.(); };
   }, [checkNow]);
@@ -79,6 +84,7 @@ export function App() {
       {repo && overlay === 'quickOpen' && <QuickOpen />}
       {repo?.git && overlay === 'branch' && <BranchPicker />}
       <UpdateSheet u={updater} />
+      {showAbout && <About onClose={() => setShowAbout(false)} />}
       <ConfirmDialog />
       <Toasts />
     </div>
