@@ -8,6 +8,7 @@ import { EditorMessage, describe } from './Message';
 import { activeEditor, getBuf, isBufDirty, syncBuf, tabStates, textToDoc, viewPaths } from './buffers';
 import { editTracker } from '../editing';
 import { inlineBlame } from './blame';
+import { mergeConflicts } from './mergeConflicts';
 
 // Shared by all file views (a Compartment is only a key), so stored states can be re-mounted.
 const comps = makeCompartments();
@@ -76,6 +77,7 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
           c.theme.of(themeFor(dark)),
           c.lang.of([]),
           blameComp.of([]),
+          mergeConflicts(),
           cursorTracker,
           editTracker,
           focusTracker,

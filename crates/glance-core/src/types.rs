@@ -111,6 +111,33 @@ pub struct Status {
     pub behind: u32,
     pub staged: Vec<Change>,
     pub unstaged: Vec<Change>,
+    /// M18: merge / rebase / cherry-pick / revert in progress (None = none).
+    #[serde(default)]
+    pub op: Option<RepoOp>,
+}
+
+/// M18: which multi-step git operation is in progress.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OpKind {
+    Merge,
+    Rebase,
+    CherryPick,
+    Revert,
+}
+
+/// M18: an operation in progress, for the "Merging X into Y" box.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoOp {
+    pub kind: OpKind,
+    /// What is coming in: merged branch, picked/reverted commit ("abc1234 subject"), or the
+    /// rebase's target (`onto`).
+    pub incoming: Option<String>,
+    /// Where it lands: current branch (merge/pick/revert) or the branch being rebased.
+    pub current: Option<String>,
+    /// Prepared commit message (`.git/MERGE_MSG`, comment lines removed). None for rebase.
+    pub message: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

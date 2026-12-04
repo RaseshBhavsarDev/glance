@@ -2,6 +2,7 @@ pub mod blame;
 pub mod branch;
 pub mod diff;
 pub mod numstat;
+pub mod op;
 pub mod ops;
 pub mod remote;
 pub mod resolve;

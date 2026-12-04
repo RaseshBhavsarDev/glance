@@ -150,6 +150,8 @@ interface State {
   inlineBlame: boolean;
   /** Short blame of the cursor's line for the editor footer ("Rasesh, 2 days ago"). */
   blameText: string | null;
+  /** M18: conflict blocks per open file path (from the editor). */
+  mergeCounts: Record<string, number>;
   explorerSel: string | null;
   explorerEdit: ExplorerEdit | null;
   extraDirs: string[];          // folders created this session that hold no files yet
@@ -208,6 +210,7 @@ interface State {
   toggleAutoSave(): void;
   toggleInlineBlame(): void;
   setBlameText(t: string | null): void;
+  setMergeCount(path: string, n: number): void;
   markDirty(path: string, dirty: boolean): void;
   setConflict(path: string, c: Conflict | null): void;
   checkDisk(path: string): Promise<void>;
@@ -349,6 +352,7 @@ export const useStore = create<State>()((set, get) => {
     autoSave: ls.get('glance.autoSave') === '1',
     inlineBlame: ls.get('glance.inlineBlame') !== '0',
     blameText: null,
+    mergeCounts: {},
     conflicts: {},
     explorerSel: null,
     explorerEdit: null,
@@ -391,7 +395,7 @@ export const useStore = create<State>()((set, get) => {
         set({
           conflicts: {}, explorerSel: null, explorerEdit: null, extraDirs: [],
           repo, files: [], ignored: NO_IGNORED, lazyDirs: {}, status: null, tabs: [], activeId: null, expanded: {},
-          cursor: null, commitMessage: '', overlay: null, lineStats: {}, changedAt: {},
+          cursor: null, commitMessage: '', mergeCounts: {}, overlay: null, lineStats: {}, changedAt: {},
           search: { ...get().search, result: null, collapsed: {} },
         });
         await Promise.all([get().refreshFiles(), get().refreshStatus()]);
@@ -459,6 +463,8 @@ export const useStore = create<State>()((set, get) => {
       }
     },
     openDiff(change, staged, preview = true) {
+      // M18: a conflicted file opens as the file itself, with the conflict actions (like VS Code).
+      if (change.code === '!') { get().openFile(change.path, { preview }); return; }
       placeTab(newTab('diff', change.path, staged, change.origPath, preview));
     },
     openStash(entry) {
@@ -663,6 +669,11 @@ export const useStore = create<State>()((set, get) => {
       set({ inlineBlame: v, ...(v ? {} : { blameText: null }) });
     },
     setBlameText(t) { if (get().blameText !== t) set({ blameText: t }); },
+    setMergeCount(path, n) {
+      const cur = get().mergeCounts;
+      if ((cur[path] ?? 0) === n) return;
+      set({ mergeCounts: { ...cur, [path]: n } });
+    },
     toggleAutoSave() {
       const v = !get().autoSave;
       ls.set('glance.autoSave', v ? '1' : '0');

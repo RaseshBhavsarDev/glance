@@ -7,7 +7,9 @@ pub fn status(root: &Path) -> Result<Status, String> {
     let out = git(root)
         .args(["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"])
         .run()?;
-    Ok(parse(&out))
+    let mut st = parse(&out);
+    st.op = super::op::detect(root, st.branch.as_deref());
+    Ok(st)
 }
 
 /// Parse NUL-separated porcelain v2 output.

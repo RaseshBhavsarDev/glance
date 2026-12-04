@@ -72,6 +72,9 @@ enum Kind {
     Tree(String),
 }
 
+/// Top-level `.git` files whose change means status changed. M18: operation markers too.
+const GIT_TOP: &[&str] = &["HEAD", "index", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD"];
+
 fn classify(root: &Path, p: &Path) -> Kind {
     let Ok(rel) = p.strip_prefix(root) else { return Kind::Ignore };
     let parts: Vec<String> = rel
@@ -85,7 +88,7 @@ fn classify(root: &Path, p: &Path) -> Kind {
         return Kind::Ignore;
     }
     if parts[0] == ".git" {
-        let interesting = parts.len() == 2 && (parts[1] == "HEAD" || parts[1] == "index")
+        let interesting = parts.len() == 2 && GIT_TOP.contains(&parts[1].as_str())
             || parts.len() >= 3 && parts[1] == "refs" && !parts.last().unwrap().ends_with(".lock");
         return if interesting { Kind::Git } else { Kind::Ignore };
     }

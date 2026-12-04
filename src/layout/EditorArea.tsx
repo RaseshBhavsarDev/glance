@@ -11,6 +11,9 @@ import { keepMine, loadTheirs, overwrite, requestCloseTab, toggleAutoSave } from
 import { CODE_TITLE, gitColorVar, statusMap } from '../views/git';
 import { agoShort, isLive, useNow } from '../live';
 import { MdActions, withMarkdown } from '../editor/markdownMode';
+import { activeEditor, viewPaths } from '../editor/buffers';
+import { acceptAll, gotoConflict } from '../editor/mergeConflicts';
+import { saveAndStage } from '../views/merge';
 
 // The merge view is only needed once a diff is opened; keep it out of the startup bundle.
 const DiffView = lazy(() => import('../editor/DiffView').then((m) => ({ default: m.DiffView })));
@@ -71,7 +74,7 @@ function EditorActions({ tab }: { tab: Tab }) {
           <button className="hb-btn" title="Open File" onClick={() => openFile(tab.path, { preview: false })}><IconGoToFile /> Open file</button>
         </>
       )}
-      {change && (
+      {change && change.code !== '!' && (
         <button className="hb-btn" title="Show this file's changes" onClick={() => openDiff(change, changeStaged, false)}>View changes</button>
       )}
       <MdActions tab={tab} />
@@ -167,6 +170,41 @@ function ConflictBar({ tab }: { tab: Tab }) {
   );
 }
 
+/** The editor view showing `path`, if it is the focused/mounted one. */
+function viewFor(path: string) {
+  const v = activeEditor.view;
+  return v && viewPaths.get(v) === path ? v : null;
+}
+
+/** M18: "N conflicts left ↑ ↓ · Accept All…", or "No conflicts left · Save & Stage". */
+function MergeBar({ tab }: { tab: Tab }) {
+  const count = useStore((s) => s.mergeCounts[tab.path] ?? 0);
+  const status = useStore((s) => s.status);
+  const conflicted = !!status?.unstaged.some((c) => c.path === tab.path && c.code === '!');
+  if (tab.kind !== 'file' || (!count && !conflicted)) return null;
+  const run = (fn: (v: NonNullable<ReturnType<typeof viewFor>>) => void) => { const v = viewFor(tab.path); if (v) fn(v); };
+  return (
+    <div className={`merge-bar${count ? '' : ' done'}`} role="status">
+      {count > 0 ? (
+        <>
+          <span className="mb-count">{count} conflict{count === 1 ? '' : 's'} left</span>
+          <button className="icon-btn hb-icon" title="Previous Conflict" aria-label="Previous Conflict" onClick={() => run((v) => gotoConflict(v, -1))}><IconArrowUp /></button>
+          <button className="icon-btn hb-icon" title="Next Conflict" aria-label="Next Conflict" onClick={() => run((v) => gotoConflict(v, 1))}><IconArrowDown /></button>
+          <span className="mb-spacer" />
+          <button className="hb-btn" onClick={() => run((v) => acceptAll(v, 'current'))}>Accept All Current</button>
+          <button className="hb-btn" onClick={() => run((v) => acceptAll(v, 'incoming'))}>Accept All Incoming</button>
+        </>
+      ) : (
+        <>
+          <span className="mb-ok">No conflicts left</span>
+          <span className="mb-spacer" />
+          <button className="btn primary" onClick={() => void saveAndStage(tab.path)}>{tab.dirty ? 'Save & Stage' : 'Stage'}</button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function EditorArea() {
   const tabs = useStore((s) => s.tabs);
   const activeId = useStore((s) => s.activeId);
@@ -200,6 +238,7 @@ export function EditorArea() {
       </div>
       {active && active.kind !== 'stash' && <FileHeader tab={active} />}
       {active && active.kind !== 'stash' && <ConflictBar tab={active} />}
+      {active && <MergeBar tab={active} />}
       <div className="editor-content">
         {active && (active.kind === 'stash'
           ? <Suspense fallback={null}><StashView key={active.id} tab={active} /></Suspense>

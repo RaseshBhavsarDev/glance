@@ -95,6 +95,10 @@ pub fn commit(root: &Path, message: &str, stage_all: bool) -> Result<String, Str
         return Err("Commit message is empty.".into());
     }
     if stage_all {
+        // M18: `add -A` would mark conflicted files resolved, markers and all.
+        if status(root)?.unstaged.iter().any(|c| c.code == ChangeCode::Conflict) {
+            return Err("Resolve the files with conflicts and stage them before committing.".into());
+        }
         git(root).args(["add", "-A"]).run()?;
     }
     // Hooks may be slow; allow more than the local default.

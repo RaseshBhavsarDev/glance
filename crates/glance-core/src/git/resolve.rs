@@ -111,6 +111,7 @@ pub fn git(repo: impl AsRef<Path>) -> GitCmd {
         timeout: LOCAL_TIMEOUT,
         stdin: None,
         magic_pathspecs: false,
+        envs: Vec::new(),
     }
 }
 
@@ -120,6 +121,7 @@ pub struct GitCmd {
     timeout: Duration,
     stdin: Option<Vec<u8>>,
     magic_pathspecs: bool,
+    envs: Vec<(OsString, OsString)>,
 }
 
 impl GitCmd {
@@ -148,6 +150,11 @@ impl GitCmd {
         S: AsRef<OsStr>,
     {
         self.arg("--").args(paths)
+    }
+    /// Extra environment variable (e.g. `GIT_EDITOR=true` so `--continue` never opens an editor).
+    pub fn env(mut self, k: impl AsRef<OsStr>, v: impl AsRef<OsStr>) -> Self {
+        self.envs.push((k.as_ref().to_os_string(), v.as_ref().to_os_string()));
+        self
     }
     pub fn network(mut self) -> Self {
         self.timeout = NETWORK_TIMEOUT;
@@ -179,6 +186,7 @@ impl GitCmd {
             .env_remove("GIT_DIR")
             .env_remove("GIT_WORK_TREE")
             .env_remove("GIT_INDEX_FILE")
+            .envs(self.envs.iter().map(|(k, v)| (k, v)))
             .args(["-c", "core.quotepath=off", "-c", "color.ui=false"])
             .args(&self.args)
             .stdin(if self.stdin.is_some() { Stdio::piped() } else { Stdio::null() })

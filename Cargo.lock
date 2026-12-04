@@ -1201,7 +1201,7 @@ dependencies = [
 
 [[package]]
 name = "glance"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "glance-core",
  "serde",
@@ -1215,7 +1215,7 @@ dependencies = [
 
 [[package]]
 name = "glance-core"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "libc",
  "notify",

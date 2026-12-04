@@ -7,6 +7,7 @@ import {
 } from '../icons';
 import { CODE_TITLE, gitColorVar } from './git';
 import { openChangeMenu, openMoreActions } from './stash';
+import { OP_NOUN, abortOp, conflictPaths, continueRebase, opParts, stageChecked } from './merge';
 
 const AUTO_STAGE_KEY = 'glance.commitStageAll';
 const VIEW_MODE_KEY = 'glance.scmViewMode';
@@ -26,8 +27,8 @@ function onChangeMenu(e: React.MouseEvent, change: Change, staged: boolean) {
   openChangeMenu(e.clientX, e.clientY, [change], staged, {
     open: () => openDiff(change, staged, false),
     openFile: change.code === 'D' ? undefined : () => openFile(change.path, { preview: false }),
-    stage: () => void run(staged ? api.unstage([change.path]) : api.stage([change.path])),
-    discard: staged ? undefined : () => void confirmDiscard([change]),
+    stage: () => void (staged ? run(api.unstage([change.path])) : stageChecked([change.path])),
+    discard: staged || change.code === '!' ? undefined : () => void confirmDiscard([change]),
   });
 }
 
@@ -116,9 +117,17 @@ async function doCommit() {
   const st = s.status;
   const message = s.commitMessage;
   if (!st) return;
+  // M18: a rebase continues with each commit's own message.
+  if (st.op?.kind === 'rebase') {
+    if (conflictPaths(st).length) { s.toast('Resolve the files with conflicts and stage them first.', 'info'); return; }
+    await continueRebase();
+    return;
+  }
   if (!message.trim()) { s.toast('Please provide a commit message.', 'info'); return; }
+  if (conflictPaths(st).length) { s.toast('Resolve the files with conflicts and stage them first.', 'info'); return; }
   let stageAll = false;
-  if (st.staged.length === 0) {
+  // A merge may be committed with nothing staged (e.g. every conflict resolved to "current").
+  if (st.staged.length === 0 && !(st.op && st.unstaged.length === 0)) {
     if (st.unstaged.length === 0) { s.toast('There are no changes to commit.', 'info'); return; }
     if (ls.get(AUTO_STAGE_KEY) !== 'always') {
       const r = await s.ask({
@@ -134,7 +143,7 @@ async function doCommit() {
   try {
     const oid = await api.commit(message, stageAll);
     s.setCommitMessage('');
-    s.toast(`Committed ${oid}`, 'info');
+    s.toast(st.op ? `${OP_NOUN[st.op.kind]} committed (${oid})` : `Committed ${oid}`, st.op ? 'success' : 'info');
   } catch { /* toasted */ }
   await s.refreshStatus();
 }
@@ -162,7 +171,21 @@ function Composer() {
   const branch = status?.branch ?? status?.head ?? 'HEAD';
   const staged = status?.staged.length ?? 0;
   const total = new Set([...(status?.staged ?? []), ...(status?.unstaged ?? [])].map((c) => c.path)).size;
-  const label = staged > 0 ? `Commit ${staged} file${staged === 1 ? '' : 's'}` : total > 0 ? `Commit all ${total}` : 'Commit';
+  // M18: merge / cherry-pick / revert / rebase in progress.
+  const op = status?.op ?? null;
+  const conflicted = conflictPaths(status).length;
+  const rebase = op?.kind === 'rebase';
+  const label = rebase ? 'Continue Rebase' : op ? `Commit ${OP_NOUN[op.kind]}`
+    : staged > 0 ? `Commit ${staged} file${staged === 1 ? '' : 's'}` : total > 0 ? `Commit all ${total}` : 'Commit';
+  // Prefill git's prepared message (MERGE_MSG) once per operation, like VS Code.
+  const filledFor = useRef<string | null>(null);
+  const opKey = op ? `${op.kind}:${op.incoming ?? ''}:${op.message ?? ''}` : null;
+  useLayoutEffect(() => {
+    if (!opKey) { filledFor.current = null; return; }
+    if (filledFor.current === opKey) return;
+    filledFor.current = opKey;
+    if (op?.message && !useStore.getState().commitMessage.trim()) setMessage(op.message);
+  }, [opKey, op?.message, setMessage]);
 
   const commit = async () => {
     if (busy) return;
@@ -177,8 +200,9 @@ function Composer() {
         id="commit-msg"
         ref={boxRef}
         className="commit-input"
-        placeholder="Describe what changed"
-        value={message}
+        placeholder={rebase ? 'Each commit keeps its own message' : 'Describe what changed'}
+        disabled={rebase}
+        value={rebase ? '' : message}
         rows={2}
         spellCheck={false}
         onChange={(e) => setMessage(e.target.value)}
@@ -187,10 +211,36 @@ function Composer() {
         }}
       />
       <div className="composer-row">
-        <span className="dim num">{staged} of {total} staged</span>
-        <button className="btn primary commit-btn" disabled={busy || total === 0} onClick={() => void commit()}>
-          {label} <span className="kbd-hint">⌘↵</span>
+        <span className="dim num">
+          {conflicted > 0 ? `${conflicted} unresolved` : `${staged} of ${total} staged`}
+        </span>
+        <button
+          className="btn primary commit-btn"
+          disabled={busy || conflicted > 0 || (total === 0 && !op)}
+          title={conflicted > 0 ? 'Resolve the files with conflicts and stage them first' : undefined}
+          onClick={() => void commit()}
+        >
+          {label} {!rebase && <span className="kbd-hint">⌘↵</span>}
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** M18: "Merging feature/x into main" with Abort, while an operation is in progress. */
+function OpBox() {
+  const status = useStore((s) => s.status);
+  const op = status?.op;
+  if (!op) return null;
+  const [verb, a, join, b] = opParts(op);
+  const n = conflictPaths(status).length;
+  const done = op.kind === 'rebase' ? 'All conflicts resolved. Continue to finish.' : 'All conflicts resolved. Commit to finish.';
+  return (
+    <div className="op-box" role="status">
+      <div className="op-text">{verb} <b>{a}</b> {join} <b>{b}</b></div>
+      <div className="op-sub dim">{n > 0 ? `${n} file${n === 1 ? '' : 's'} with conflicts` : done}</div>
+      <div className="op-actions">
+        <button className="btn" onClick={() => void abortOp()}>Abort {OP_NOUN[op.kind]}</button>
       </div>
     </div>
   );
@@ -244,6 +294,9 @@ function GitChanges() {
   const toggleMode = () => { const m = mode === 'tree' ? 'cards' : 'tree'; setMode(m); ls.set(VIEW_MODE_KEY, m); };
 
   const all = useMemo(() => [...(status?.staged ?? []), ...(status?.unstaged ?? [])], [status]);
+  // M18: conflicted files get their own group on top, like VS Code's "Merge Changes".
+  const merging = useMemo(() => (status?.unstaged ?? []).filter((c) => c.code === '!'), [status]);
+  const others = useMemo(() => (status?.unstaged ?? []).filter((c) => c.code !== '!'), [status]);
   const files = new Set(all.map((c) => c.path)).size;
   let add = 0, del = 0;
   for (const c of status?.staged ?? []) { const l = stats[`i:${c.path}`]; add += l?.added ?? 0; del += l?.removed ?? 0; }
@@ -271,10 +324,12 @@ function GitChanges() {
         </div>
         <LiveLine changes={all} now={now} />
       </div>
+      {status?.op && <OpBox />}
       <div className="scroll scm-scroll">
+        {merging.length > 0 && <Group title="Merge Changes" changes={merging} staged={false} mode={mode} now={now} merge />}
         {status && status.staged.length > 0 && <Group title="Staged" changes={status.staged} staged mode={mode} now={now} />}
-        {status && status.unstaged.length > 0 && <Group title={status.staged.length ? 'Not staged' : 'Changes'} changes={status.unstaged} staged={false} mode={mode} now={now} />}
-        {status && files === 0 && (
+        {others.length > 0 && <Group title={status?.staged.length ? 'Not staged' : 'Changes'} changes={others} staged={false} mode={mode} now={now} />}
+        {status && files === 0 && !status.op && (
           <div className="scm-empty">
             <IconCheck />
             <div>Working tree clean</div>
@@ -287,7 +342,7 @@ function GitChanges() {
   );
 }
 
-function Group({ title, changes, staged, mode, now }: { title: string; changes: Change[]; staged: boolean; mode: ViewMode; now: number }) {
+function Group({ title, changes, staged, mode, now, merge = false }: { title: string; changes: Change[]; staged: boolean; mode: ViewMode; now: number; merge?: boolean }) {
   const [open, setOpen] = useState(true);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const stats = useStore((s) => s.lineStats);
@@ -301,7 +356,7 @@ function Group({ title, changes, staged, mode, now }: { title: string; changes: 
   const key = (c: Change) => `${staged ? 'i' : 'w'}:${c.path}`;
   const maxTotal = Math.max(1, ...changes.map((c) => (stats[key(c)]?.added ?? 0) + (stats[key(c)]?.removed ?? 0)));
   return (
-    <div className="scm-group">
+    <div className={`scm-group${merge ? ' merge' : ''}`}>
       <div className="group-head" onClick={() => setOpen(!open)}>
         <span className={`twistie${open ? ' open' : ''}`}><IconChevronRight /></span>
         <span className="gh-title">{title}</span>
@@ -311,8 +366,8 @@ function Group({ title, changes, staged, mode, now }: { title: string; changes: 
             <button className="gh-btn" title="Unstage All Changes" onClick={() => void run(api.unstage(paths))}><IconMinus /> Unstage all</button>
           ) : (
             <>
-              <button className="gh-btn icon" title="Discard All Changes" aria-label="Discard All Changes" onClick={() => void confirmDiscard(changes)}><IconDiscard /></button>
-              <button className="gh-btn" title="Stage All Changes" onClick={() => void run(api.stage(paths))}><IconPlus /> Stage all</button>
+              {!merge && <button className="gh-btn icon" title="Discard All Changes" aria-label="Discard All Changes" onClick={() => void confirmDiscard(changes)}><IconDiscard /></button>}
+              <button className="gh-btn" title="Stage All Changes" onClick={() => void stageChecked(paths)}><IconPlus /> Stage all</button>
             </>
           )}
         </div>
@@ -356,7 +411,7 @@ function ChangeCard({ change, staged, stat, maxTotal, now }: {
         aria-checked={staged}
         aria-label={staged ? `Unstage ${basename(change.path)}` : `Stage ${basename(change.path)}`}
         title={staged ? 'Unstage' : 'Stage'}
-        onClick={(e) => { e.stopPropagation(); void run(staged ? api.unstage([change.path]) : api.stage([change.path])); }}
+        onClick={(e) => { e.stopPropagation(); void (staged ? run(api.unstage([change.path])) : stageChecked([change.path])); }}
         onDoubleClick={(e) => e.stopPropagation()}
       >
         {staged && <IconCheck />}
@@ -385,7 +440,7 @@ function ChangeCard({ change, staged, stat, maxTotal, now }: {
       </div>
       <div className="cc-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
         <button className="icon-btn" title="Open File" aria-label="Open File" onClick={() => openFile(change.path, { preview: false })}><IconGoToFile /></button>
-        {!staged && <button className="icon-btn" title="Discard Changes" aria-label="Discard Changes" onClick={() => void confirmDiscard([change])}><IconDiscard /></button>}
+        {!staged && change.code !== '!' && <button className="icon-btn" title="Discard Changes" aria-label="Discard Changes" onClick={() => void confirmDiscard([change])}><IconDiscard /></button>}
       </div>
     </div>
   );
@@ -421,8 +476,8 @@ function DirRow({ node, depth, staged, collapsed, toggle }: {
         onContextMenu={(e) => {
           e.preventDefault();
           openChangeMenu(e.clientX, e.clientY, inside, staged, {
-            stage: () => void run(staged ? api.unstage(paths) : api.stage(paths)),
-            discard: staged ? undefined : () => void confirmDiscard(inside),
+            stage: () => void (staged ? run(api.unstage(paths)) : stageChecked(paths)),
+            discard: staged || inside.some((c) => c.code === '!') ? undefined : () => void confirmDiscard(inside),
             folder: true,
           });
         }}
@@ -434,8 +489,8 @@ function DirRow({ node, depth, staged, collapsed, toggle }: {
             <button className="icon-btn" title="Unstage Changes" onClick={() => void run(api.unstage(paths))}><IconMinus /></button>
           ) : (
             <>
-              <button className="icon-btn" title="Discard Changes" onClick={() => void confirmDiscard(inside)}><IconDiscard /></button>
-              <button className="icon-btn" title="Stage Changes" onClick={() => void run(api.stage(paths))}><IconPlus /></button>
+              {!inside.some((c) => c.code === '!') && <button className="icon-btn" title="Discard Changes" onClick={() => void confirmDiscard(inside)}><IconDiscard /></button>}
+              <button className="icon-btn" title="Stage Changes" onClick={() => void stageChecked(paths)}><IconPlus /></button>
             </>
           )}
         </div>
@@ -469,8 +524,8 @@ function ChangeRow({ change, staged, depth, showDir }: { change: Change; staged:
           <button className="icon-btn" title="Unstage Changes" onClick={() => void run(api.unstage([change.path]))}><IconMinus /></button>
         ) : (
           <>
-            <button className="icon-btn" title="Discard Changes" onClick={() => void confirmDiscard([change])}><IconDiscard /></button>
-            <button className="icon-btn" title="Stage Changes" onClick={() => void run(api.stage([change.path]))}><IconPlus /></button>
+            {change.code !== '!' && <button className="icon-btn" title="Discard Changes" onClick={() => void confirmDiscard([change])}><IconDiscard /></button>}
+            <button className="icon-btn" title="Stage Changes" onClick={() => void stageChecked([change.path])}><IconPlus /></button>
           </>
         )}
       </div>

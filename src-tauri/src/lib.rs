@@ -122,6 +122,8 @@ pub fn run() {
             commands::stash_push,
             commands::stash_apply,
             commands::stash_drop,
+            commands::op_abort,
+            commands::op_continue,
             commands::stash_show,
             commands::stash_diff_sides,
             commands::stage,

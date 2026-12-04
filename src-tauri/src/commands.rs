@@ -1,5 +1,5 @@
 //! Thin #[tauri::command] wrappers. All git/fs work runs on a blocking thread.
-use glance_core::git::{blame, branch, diff, numstat, ops, remote, stash, status as st};
+use glance_core::git::{blame, branch, diff, numstat, op, ops, remote, stash, status as st};
 use glance_core::watcher::WatchHandle;
 use glance_core::{
     edit, fs, recent, repo, search as gsearch, BlameResult, Branch, Change, DiffSides, DirListing, Ignored, LineStat, ReadResult, RecentRepo, RepoInfo, SearchOpts,
@@ -281,6 +281,20 @@ pub async fn discard(window: WebviewWindow, state: State<'_, AppState>, paths: V
 pub async fn commit(window: WebviewWindow, state: State<'_, AppState>, message: String, stage_all: bool) -> R<String> {
     let root = state.root(&window)?;
     blocking(move || ops::commit(&root, &message, stage_all)).await
+}
+
+/// M18: abort the merge / rebase / cherry-pick / revert in progress.
+#[tauri::command]
+pub async fn op_abort(window: WebviewWindow, state: State<'_, AppState>) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || op::abort(&root)).await
+}
+
+/// M18: `git rebase --continue` (no editor). Returns git's output.
+#[tauri::command]
+pub async fn op_continue(window: WebviewWindow, state: State<'_, AppState>) -> R<String> {
+    let root = state.root(&window)?;
+    blocking(move || op::continue_op(&root)).await
 }
 
 #[tauri::command]

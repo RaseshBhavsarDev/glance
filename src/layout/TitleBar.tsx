@@ -60,6 +60,11 @@ export function TitleBar() {
           </span>
         )}
         {status && status.branch && !published && status.hasCommits && <span className="tb-chip">not published</span>}
+        {status?.op && (
+          <span className="tb-chip tb-op" title="An operation is in progress (see Changes)">
+            {{ merge: 'MERGING', rebase: 'REBASING', cherryPick: 'CHERRY-PICKING', revert: 'REVERTING' }[status.op.kind]}
+          </span>
+        )}
       </div>
       <button className="tb-goto" onClick={() => setOverlay('quickOpen')} title="Go to File (⌘P)">
         <IconSearch /><span>Go to file…</span><kbd>⌘P</kbd>

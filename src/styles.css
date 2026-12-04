@@ -83,6 +83,15 @@
   --error-soft: rgba(255,122,133,0.16);
   --info-soft: rgba(76,141,255,0.16);
   --warn-soft: rgba(231,194,125,0.16);
+  /* M18 merge conflicts (VS Code: current = green-teal, incoming = blue) */
+  --mc-cur-head: rgba(64,200,174,0.38);
+  --mc-cur: rgba(64,200,174,0.12);
+  --mc-inc-head: rgba(76,141,255,0.40);
+  --mc-inc: rgba(76,141,255,0.12);
+  --mc-base-head: rgba(150,150,160,0.30);
+  --mc-base: rgba(150,150,160,0.10);
+  --mc-cur-fg: #40c8ae;
+  --mc-inc-fg: #6aa1ff;
   color-scheme: dark;
 }
 
@@ -159,6 +168,14 @@
     --error-soft: rgba(214,54,74,0.10);
     --info-soft: rgba(37,99,235,0.10);
     --warn-soft: rgba(183,121,31,0.12);
+    --mc-cur-head: rgba(16,160,130,0.26);
+    --mc-cur: rgba(16,160,130,0.08);
+    --mc-inc-head: rgba(37,99,235,0.22);
+    --mc-inc: rgba(37,99,235,0.07);
+    --mc-base-head: rgba(110,110,120,0.20);
+    --mc-base: rgba(110,110,120,0.06);
+    --mc-cur-fg: #0e8f75;
+    --mc-inc-fg: #2563eb;
     color-scheme: light;
   }
 }
@@ -1042,3 +1059,51 @@ b.hl { color: var(--hl); }
 .stash-diff .cm-editor { max-height: none; }
 .stash-diff .cm-editor.cm-focused { outline: none; }
 .stash-msg { padding: 10px 12px; color: var(--fg-dim); font-size: 12.5px; }
+
+/* ---- M18 Merge conflicts ---- */
+.tb-op { color: var(--git-conflict); border-color: color-mix(in srgb, var(--git-conflict) 45%, transparent); font-weight: 600; letter-spacing: 0.02em; }
+.op-box {
+  margin: 8px 12px 4px; padding: 10px 12px; border-radius: var(--r-m);
+  background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--git-modified) 40%, transparent);
+  display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--fg);
+}
+.op-text { color: var(--fg-strong); overflow-wrap: anywhere; }
+.op-text b { font-weight: 600; }
+.op-sub { font-size: 11.5px; }
+.op-actions { margin-top: 4px; }
+.op-actions .btn { height: 24px; padding: 0 10px; font-size: 12px; }
+.scm-group.merge .gh-title { color: var(--git-conflict); }
+.merge-bar {
+  flex: none; display: flex; align-items: center; gap: 6px; margin: 0 16px 8px; padding: 4px 8px 4px 12px; min-height: 32px;
+  border-radius: 8px; font-size: 12px; background: var(--error-soft); border: 1px solid color-mix(in srgb, var(--git-conflict) 35%, transparent);
+}
+.merge-bar.done { background: var(--success-soft); border-color: color-mix(in srgb, var(--success) 35%, transparent); }
+.mb-count { color: var(--git-conflict); font-weight: 600; margin-right: 4px; }
+.mb-ok { color: var(--success); font-weight: 600; }
+.mb-spacer { flex: 1; }
+.merge-bar .btn { height: 24px; padding: 0 10px; font-size: 12px; }
+.cm-mc-cur-head { background: var(--mc-cur-head); }
+.cm-mc-cur { background: var(--mc-cur); }
+.cm-mc-base-head { background: var(--mc-base-head); }
+.cm-mc-base { background: var(--mc-base); }
+.cm-mc-inc { background: var(--mc-inc); }
+.cm-mc-inc-head { background: var(--mc-inc-head); }
+.cm-mc-sepline { color: var(--fg-dim); }
+.cm-mc-label { color: var(--fg-dim); font-style: italic; margin-left: 1ch; font-family: var(--ui-font); font-size: 11.5px; }
+.cm-mc-lens {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px 0 1px;
+  font-family: var(--ui-font); font-size: 11.5px; line-height: 18px; color: var(--fg-dim);
+}
+.cm-mc-act { background: none; border: 0; padding: 0 2px; font: inherit; color: var(--fg-dim); cursor: pointer; border-radius: 3px; }
+.cm-mc-act:hover { color: var(--accent); text-decoration: underline; }
+.cm-mc-act:focus-visible { outline: 1px solid var(--accent-ring); }
+.cm-mc-sep { color: var(--fg-faint); padding: 0 3px; }
+.cm-mc-compare {
+  margin: 6px 16px 8px 0; border: 1px solid var(--card-border); border-radius: 8px; overflow: hidden;
+  display: flex; flex-direction: column; background: var(--editor-bg); font-family: var(--code-font);
+}
+.cm-mc-pane + .cm-mc-pane { border-top: 1px solid var(--card-border); }
+.cm-mc-pane-title { font: 600 11px/1.4 var(--ui-font); padding: 5px 10px 0; }
+.cm-mc-pane.cur .cm-mc-pane-title { color: var(--mc-cur-fg); }
+.cm-mc-pane.inc .cm-mc-pane-title { color: var(--mc-inc-fg); }
+.cm-mc-pane pre { margin: 0; padding: 4px 10px 8px; white-space: pre; overflow-x: auto; font: inherit; }

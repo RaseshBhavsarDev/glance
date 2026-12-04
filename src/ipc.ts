@@ -26,6 +26,16 @@ export interface Status {
   behind: number;
   staged: Change[];          // index vs HEAD
   unstaged: Change[];        // worktree vs index, plus untracked (code 'U')
+  op?: RepoOp | null;        // M18: merge / rebase / cherry-pick / revert in progress
+}
+
+/** M18: a multi-step git operation in progress. */
+export type OpKind = 'merge' | 'rebase' | 'cherryPick' | 'revert';
+export interface RepoOp {
+  kind: OpKind;
+  incoming: string | null;   // merged branch, picked commit ("abc1234 subject"), or rebase target
+  current: string | null;    // current branch, or the branch being rebased
+  message: string | null;    // prepared commit message (MERGE_MSG); null for rebase
 }
 
 export interface DiffSides { original: ReadResult; modified: ReadResult }
@@ -128,6 +138,9 @@ export const api = {
   unstage: (paths: string[]) => call<void>('unstage', { paths }),
   discard: (paths: string[]) => call<void>('discard', { paths }),
   commit: (message: string, stageAll: boolean) => call<string>('commit', { message, stageAll }),
+  // ---- M18 Merge conflicts ----
+  opAbort: () => call<void>('op_abort'),
+  opContinue: () => call<string>('op_continue'),
   branches: () => call<Branch[]>('branches'),
   switchBranch: (name: string) => call<void>('switch_branch', { name }),
   pull: () => call<string>('pull'),

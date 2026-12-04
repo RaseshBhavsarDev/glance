@@ -26,6 +26,7 @@ AI tools now write most of the code; the job left is reading what changed, decid
 - **Stash**, the same as in VS Code: set changes aside from the Changes ⋯ menu (Stash, Include Untracked, Stash Staged), or right-click a file › Stash File… to set aside just that one. Apply, pop, view or drop a stash from a list showing its message, branch and age
 - **Stage, unstage, discard** per file or all at once; discards always confirm and untracked files go to the Trash
 - **Live refresh**: edits from Claude, Cursor or a terminal show up on their own
+- **Merge conflicts**, the same as in VS Code: Accept Current, Incoming or Both, or Compare, above each conflict. Conflicted files get their own Merge Changes group, and a Merging box with Abort; Commit Merge (or Continue Rebase) finishes it
 - **Whole codebase**: file tree, quick open `⌘P`, search across files `⌘⇧F` (uses `git grep`). The file tree follows the file you have open, opening its folders and highlighting it, and shows git-ignored files like `.env` and `node_modules` dimmed
 - **Branches and sync** in the title bar: switch branch, pull (fast-forward only) and push with your own git, SSH keys and credentials
 - **Light editing** for quick fixes, including inside a diff, with conflict checks when the AI edits the same file

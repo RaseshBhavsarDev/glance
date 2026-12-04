@@ -198,3 +198,27 @@ export type StashMode = 'tracked' | 'includeUntracked' | 'staged';
 
 - Only the Files tree uses these: ignored entries are shown dimmed. `list_files`, quick open and search still leave them out.
 - The UI calls both without error toasts (a failure just hides ignored entries). Contents of an ignored folder are listed only when it is expanded, and re-listed on file refresh while expanded.
+
+## M18 additions: merge conflicts (added 4 Dec 2026)
+
+```ts
+export type OpKind = 'merge' | 'rebase' | 'cherryPick' | 'revert';
+export interface RepoOp {
+  kind: OpKind;
+  incoming: string | null;   // merged branch, picked/reverted commit ("abc1234 subject"), or the rebase target
+  current: string | null;    // current branch, or the branch being rebased
+  message: string | null;    // .git/MERGE_MSG without # lines; null for rebase
+}
+// Status gains: op?: RepoOp | null
+```
+
+| Command | Args | Returns | Notes |
+|---|---|---|---|
+| `status` | – | `Status` | Now also fills `op` from the git dir: `rebase-merge/` or `rebase-apply/` (not `git am`), else `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`. A stash apply/pop conflict has no `op` (nothing to abort). |
+| `op_abort` | – | `void` | `git merge\|rebase\|cherry-pick\|revert --abort` for the op in progress. The UI always confirms first. |
+| `op_continue` | – | `string` | Rebase only: `git rebase --continue` with `GIT_EDITOR=true` (each commit keeps its message), 120 s timeout. Refuses while conflicted files remain. Merges, cherry-picks and reverts finish with `commit`. |
+| `commit` | `{ message, stageAll }` | `string` | Unchanged, except `stageAll` now refuses while conflicted files remain (`add -A` would stage the markers). |
+
+- Watcher: `.git/MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD` count as git changes.
+- `GitCmd::env(k, v)` added (extra env vars for one git call).
+- UI: conflict blocks are parsed and resolved in the editor (`src/editor/mergeConflicts.ts`); no Rust involved. Store: `mergeCounts: Record<path, number>`. Actions: `src/views/merge.ts`.
