@@ -14,6 +14,8 @@
   <a href="https://raseshbhavsardev.github.io/glance/">Website</a>
 </p>
 
+<p align="center"><b>Requires macOS 11 Big Sur or later on Apple Silicon (M1 or newer).</b> Intel Macs aren't supported yet.</p>
+
 ![Glance showing changed files as cards next to a side-by-side diff](docs/img/dark.png)
 
 ## Why
@@ -41,7 +43,9 @@ AI tools now write most of the code; the job left is reading what changed, decid
 | ![Light mode](docs/img/light.png) |
 
 ## Install
-Download the `.dmg` from [Releases](../../releases), open it and drag Glance to Applications. The app isn't notarized by Apple, so the first time right-click it and choose **Open** (or **System Settings › Privacy & Security › Open Anyway**). Apple Silicon only for now.
+Download the `.dmg` from [Releases](../../releases), open it and drag Glance to Applications. The app isn't notarized by Apple, so the first time right-click it and choose **Open** (or **System Settings › Privacy & Security › Open Anyway**).
+
+**Requirements:** macOS 11 Big Sur or later, on a Mac with Apple Silicon (M1 or newer). That covers every Apple Silicon Mac, since they all shipped with macOS 11 or later. Intel Macs aren't supported yet.
 
 From 0.2.0 on, you only download once: new versions show up inside the app (Glance › Check for Updates…), and nothing installs until you press Install. Updates are signed, and the app refuses any update not signed with the project's key.
 
