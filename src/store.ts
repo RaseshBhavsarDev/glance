@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import {
   api, ignore, setErrorHandler,
   type Change, type DiffSides, type ReadResult, type RecentRepo, type RepoInfo,
-  type LineStat, type SearchOpts, type SearchResult, type Status,
+  type LineStat, type SearchOpts, type SearchResult, type StashEntry, type Status,
 } from './ipc';
 import {
   clearBuffers, dropBuf, getBuf, isBufDirty, isPathDirty, renameBufs, syncBuf, tabStates,
@@ -13,7 +13,7 @@ export type DiffMode = 'split' | 'unified';
 
 export interface Tab {
   id: string;
-  kind: 'file' | 'diff' | 'compare'; // compare (M10): file on disk vs unsaved buffer, read-only
+  kind: 'file' | 'diff' | 'compare' | 'stash'; // compare (M10): file on disk vs unsaved buffer, read-only; stash (M15): View Stash
   path: string;
   staged: boolean;
   origPath: string | null;
@@ -32,6 +32,8 @@ export interface Tab {
   reveal: { line: number; nonce: number } | null;
   mdMode?: MdMode;              // Markdown tabs only (M8); undefined = 'source'
   dirty: boolean;               // M10: the tab's buffer has unsaved changes (never evicted while true)
+  stash?: StashEntry;           // M15 stash tabs: which stash (path is `stash:<sha>`)
+  stashFiles?: Change[] | null; // M15 stash tabs: its files (heavy, evicted like content)
 }
 
 /** Tabs whose text can be edited and saved: file tabs and working-tree (unstaged) diff tabs. */
@@ -61,6 +63,7 @@ export type TabLoader = (t: Tab) => Promise<Partial<Tab>>;
 export const tabLoaders: Partial<Record<string, TabLoader>> = {
   file: async (t) => ({ content: await api.readFile(t.path) }),
   diff: async (t) => ({ diff: await api.diffSides(t.path, t.staged, t.origPath) }),
+  stash: async (t) => ({ stashFiles: await api.stashShow(t.stash!.sha) }),
   compare: async (t) => ({
     diff: {
       original: await api.readFile(t.path),
@@ -69,7 +72,7 @@ export const tabLoaders: Partial<Record<string, TabLoader>> = {
   }),
 };
 const defaultLoader: TabLoader = async (t) => ({ content: await api.readFile(t.path) });
-export const evictedFields: Partial<Tab> = { content: null, diff: null, error: null, loaded: false, stale: false };
+export const evictedFields: Partial<Tab> = { content: null, diff: null, stashFiles: null, error: null, loaded: false, stale: false };
 
 export interface Toast { id: number; message: string; kind: 'error' | 'info' | 'success' }
 
@@ -104,6 +107,10 @@ export function dirname(p: string) { const i = p.lastIndexOf('/'); return i < 0 
 export function tabTitle(t: Tab) {
   const n = basename(t.path);
   if (t.kind === 'compare') return `${n} (On Disk ↔ Yours)`;
+  if (t.kind === 'stash') {
+    const m = /^(?:WIP on|On) ([^:]*): (.*)$/s.exec(t.stash?.message ?? '');
+    return m ? `Stash (${m[1]}): ${m[2]}` : `Stash: ${t.stash?.message ?? ''}`;
+  }
   return t.kind === 'diff' ? `${n} (${t.staged ? 'Index' : 'Working Tree'})` : n;
 }
 
@@ -161,6 +168,8 @@ interface State {
 
   openFile(path: string, opts?: { preview?: boolean; line?: number }): void;
   openDiff(change: Change, staged: boolean, preview?: boolean): void;
+  /** M15: View Stash (read-only tab with every file of the stash). */
+  openStash(entry: StashEntry): void;
   loadTab(id: string): Promise<void>;
   reloadTabs(paths: string[], gitChanged: boolean): void;
   closeTab(id?: string | null): void;
@@ -421,6 +430,10 @@ export const useStore = create<State>()((set, get) => {
     },
     openDiff(change, staged, preview = true) {
       placeTab(newTab('diff', change.path, staged, change.origPath, preview));
+    },
+    openStash(entry) {
+      const t = newTab('stash', `stash:${entry.sha}`, false, null, false);
+      placeTab({ ...t, id: t.path, stash: entry });
     },
     async loadTab(id) {
       const tab = get().tabs.find((t) => t.id === id);

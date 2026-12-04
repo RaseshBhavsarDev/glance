@@ -1,9 +1,9 @@
 //! Thin #[tauri::command] wrappers. All git/fs work runs on a blocking thread.
-use glance_core::git::{blame, branch, diff, numstat, ops, remote, status as st};
+use glance_core::git::{blame, branch, diff, numstat, ops, remote, stash, status as st};
 use glance_core::watcher::WatchHandle;
 use glance_core::{
-    edit, fs, recent, repo, search as gsearch, BlameResult, Branch, DiffSides, LineStat, ReadResult, RecentRepo, RepoInfo, SearchOpts,
-    SearchResult, Status,
+    edit, fs, recent, repo, search as gsearch, BlameResult, Branch, Change, DiffSides, LineStat, ReadResult, RecentRepo, RepoInfo, SearchOpts,
+    SearchResult, StashEntry, Status,
 };
 use std::path::PathBuf;
 use std::collections::{HashMap, HashSet};
@@ -180,6 +180,57 @@ pub async fn line_stats(window: WebviewWindow, state: State<'_, AppState>) -> R<
 pub async fn blame_file(window: WebviewWindow, state: State<'_, AppState>, path: String, content: String) -> R<BlameResult> {
     let root = state.root(&window)?;
     blocking(move || blame::blame(&root, &path, &content)).await
+}
+
+/// M15 git stash. See CONTRACT.md "M15 additions".
+#[tauri::command]
+pub async fn stash_list(window: WebviewWindow, state: State<'_, AppState>) -> R<Vec<StashEntry>> {
+    let root = state.root(&window)?;
+    blocking(move || stash::list(&root)).await
+}
+
+#[tauri::command]
+pub async fn stash_push(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    mode: String,
+    paths: Vec<String>,
+    message: String,
+) -> R<()> {
+    let root = state.root(&window)?;
+    let mode = stash::PushMode::parse(&mode)?;
+    blocking(move || stash::push(&root, mode, &paths, &message)).await
+}
+
+#[tauri::command]
+pub async fn stash_apply(window: WebviewWindow, state: State<'_, AppState>, index: u32, sha: String, pop: bool) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || stash::apply(&root, index, &sha, pop)).await
+}
+
+#[tauri::command]
+pub async fn stash_drop(window: WebviewWindow, state: State<'_, AppState>, index: u32, sha: String) -> R<()> {
+    let root = state.root(&window)?;
+    blocking(move || stash::drop(&root, index, &sha)).await
+}
+
+#[tauri::command]
+pub async fn stash_show(window: WebviewWindow, state: State<'_, AppState>, sha: String) -> R<Vec<Change>> {
+    let root = state.root(&window)?;
+    blocking(move || stash::show(&root, &sha)).await
+}
+
+#[tauri::command]
+pub async fn stash_diff_sides(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    sha: String,
+    path: String,
+    orig_path: Option<String>,
+    untracked: bool,
+) -> R<DiffSides> {
+    let root = state.root(&window)?;
+    blocking(move || stash::diff_sides(&root, &sha, &path, orig_path.as_deref(), untracked)).await
 }
 
 #[tauri::command]

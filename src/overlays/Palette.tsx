@@ -12,6 +12,8 @@ export function Palette(props: {
   onClose: () => void;
   empty?: string;
   footer?: ReactNode;
+  /** Free-text prompt (M15 stash message): Enter calls this instead of picking an item. */
+  onEnter?: () => void;
 }) {
   const { items, onPick, onClose } = props;
   const [sel, setSel] = useState(0);
@@ -28,7 +30,7 @@ export function Palette(props: {
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(items.length - 1, s + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (items[sel]) onPick(sel); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (props.onEnter) props.onEnter(); else if (items[sel]) onPick(sel); }
     else if (e.key === 'Escape') { e.preventDefault(); onClose(); }
   };
 

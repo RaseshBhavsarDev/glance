@@ -6,10 +6,30 @@ import {
   FileIcon, IconCheck, IconChevronRight, IconDiscard, IconGoToFile, IconMinus, IconPlus, IconRefresh,
 } from '../icons';
 import { CODE_TITLE, gitColorVar } from './git';
+import { openChangeMenu, openMoreActions } from './stash';
 
 const AUTO_STAGE_KEY = 'glance.commitStageAll';
 const VIEW_MODE_KEY = 'glance.scmViewMode';
 type ViewMode = 'tree' | 'cards';
+
+const IconMore = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+    <circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" />
+  </svg>
+);
+
+/** Right-click menu of a change: open, stage/unstage, discard, Stash File… (M15). */
+function onChangeMenu(e: React.MouseEvent, change: Change, staged: boolean) {
+  e.preventDefault();
+  e.stopPropagation();
+  const { openDiff, openFile } = useStore.getState();
+  openChangeMenu(e.clientX, e.clientY, [change], staged, {
+    open: () => openDiff(change, staged, false),
+    openFile: change.code === 'D' ? undefined : () => openFile(change.path, { preview: false }),
+    stage: () => void run(staged ? api.unstage([change.path]) : api.stage([change.path])),
+    discard: staged ? undefined : () => void confirmDiscard([change]),
+  });
+}
 
 const IconViewTree = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.1">
@@ -241,6 +261,12 @@ function GitChanges() {
               {mode === 'tree' ? <IconViewCards /> : <IconViewTree />}
             </button>
             <button className="icon-btn" title="Refresh" onClick={() => void useStore.getState().refreshStatus()}><IconRefresh /></button>
+            <button
+              className="icon-btn"
+              title="More Actions…"
+              aria-label="More Actions"
+              onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); void openMoreActions(r.left, r.bottom + 4); }}
+            ><IconMore /></button>
           </div>
         </div>
         <LiveLine changes={all} now={now} />
@@ -322,6 +348,7 @@ function ChangeCard({ change, staged, stat, maxTotal, now }: {
       title={tip}
       onClick={() => openDiff(change, staged, true)}
       onDoubleClick={() => openDiff(change, staged, false)}
+      onContextMenu={(e) => onChangeMenu(e, change, staged)}
     >
       <button
         className={`cc-check${staged ? ' on' : ''}`}
@@ -386,7 +413,20 @@ function DirRow({ node, depth, staged, collapsed, toggle }: {
   const color = gitColorVar(folderCode(inside));
   return (
     <>
-      <div className="row dir-row" style={{ paddingLeft: 8 + depth * 12 }} title={node.path} onClick={() => toggle(node.path)}>
+      <div
+        className="row dir-row"
+        style={{ paddingLeft: 8 + depth * 12 }}
+        title={node.path}
+        onClick={() => toggle(node.path)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          openChangeMenu(e.clientX, e.clientY, inside, staged, {
+            stage: () => void run(staged ? api.unstage(paths) : api.stage(paths)),
+            discard: staged ? undefined : () => void confirmDiscard(inside),
+            folder: true,
+          });
+        }}
+      >
         <span className={`twistie${isOpen ? " open" : ""}`}><IconChevronRight /></span>
         <span className="row-label">{node.name}</span>
         <div className="row-actions" onClick={(e) => e.stopPropagation()}>
@@ -418,6 +458,7 @@ function ChangeRow({ change, staged, depth, showDir }: { change: Change; staged:
       title={tip}
       onClick={() => openDiff(change, staged, true)}
       onDoubleClick={() => openDiff(change, staged, false)}
+      onContextMenu={(e) => onChangeMenu(e, change, staged)}
     >
       <FileIcon name={change.path} />
       <span className={`row-label${change.code === 'D' ? ' strike' : ''}`} style={{ color }}>{basename(change.path)}</span>

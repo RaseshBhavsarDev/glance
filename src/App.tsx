@@ -16,6 +16,7 @@ import { Toasts } from './overlays/Toast';
 import { Welcome } from './Welcome';
 import { UpdateBanner, UpdateSheet, useUpdater } from './updates';
 import { About } from './overlays/About';
+import { StashUi } from './overlays/StashUi';
 
 export function App() {
   const repo = useStore((s) => s.repo);
@@ -83,6 +84,7 @@ export function App() {
       </div>
       {repo && overlay === 'quickOpen' && <QuickOpen />}
       {repo?.git && overlay === 'branch' && <BranchPicker />}
+      {repo?.git && <StashUi />}
       <UpdateSheet u={updater} />
       {showAbout && <About onClose={() => setShowAbout(false)} />}
       <ConfirmDialog />

@@ -169,3 +169,22 @@ export interface BlameResult { commits: BlameCommit[]; lines: number[] } // line
 
 - **Menu id:** `toggle-inline-blame` (View › Inline Blame). Setting in `localStorage` `glance.inlineBlame` (`'0'` = off; on by default).
 - UI: `src/editor/blame.ts`. File tabs in git repos only (not diffs, not plain folders). Re-blames ~0.7 s after edits or live reloads settle, and when `status().head` changes.
+
+## M15 additions: Git stash
+
+```ts
+export interface StashEntry { sha: string; index: number; time: number; message: string } // index = n in stash@{n}; time unix s
+export type StashMode = 'tracked' | 'includeUntracked' | 'staged';
+```
+
+| Command | Args | Returns | Notes |
+|---|---|---|---|
+| `stash_list` | – | `StashEntry[]` | Newest first. `git stash list --format=%H%x1f%gd%x1f%ct%x1f%gs`. Empty in a repo with no commits. Called quietly (menus, pickers). |
+| `stash_push` | `{ mode, paths: string[], message }` | `void` | `git stash push [--include-untracked \| --staged] [-m <message>] [-- :(literal)<path>…]`. `paths` empty = everything in scope. Empty `message` = git's "WIP on …". Errors when nothing was stashed (git itself exits 0 then) and before the first commit. |
+| `stash_apply` | `{ index, sha, pop }` | `void` | `git stash apply\|pop stash@{index}`, only if `stash@{index}` still resolves to `sha` (else "The stash list changed. Please try again."). Conflicts/refusals come back as git's message; pop keeps the stash on conflict. |
+| `stash_drop` | `{ index, sha }` | `void` | Same `sha` check, then `git stash drop`. The UI always confirms first. |
+| `stash_show` | `{ sha }` | `Change[]` | Tracked files from `git diff --name-status -z -M <sha>^1 <sha>` (renames carry `origPath`), then untracked files from `<sha>^3` with code `'U'`. |
+| `stash_diff_sides` | `{ sha, path, origPath, untracked }` | `DiffSides` | `<sha>^1:<origPath ?? path>` ↔ `<sha>:<path>`; untracked: missing ↔ `<sha>^3:<path>`. Same size/binary rules as `diff_sides`. |
+
+- Stash commands keep git's own pathspec magic on (`git stash -u` runs `git clean -- :/` internally, which `GIT_LITERAL_PATHSPECS=1` breaks); user paths are made literal with `:(literal)`.
+- No new menu ids. UI (VS Code's flow): Changes header ⋯ › Stash submenu (Stash, Stash (Include Untracked), Stash Staged, Apply/Pop Latest Stash, Apply/Pop Stash…, View Stash…, Drop Stash…), message box and stash picker in the palette style, View Stash tab (`kind: 'stash'`, id `stash:<sha>`), right-click › Stash File… / Stash Folder… on changes. Code: `src/views/stash.ts`, `src/overlays/StashUi.tsx`, `src/editor/StashView.tsx` (lazy).

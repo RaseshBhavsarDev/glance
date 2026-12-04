@@ -5,6 +5,7 @@ pub mod numstat;
 pub mod ops;
 pub mod remote;
 pub mod resolve;
+pub mod stash;
 pub mod status;
 
 pub use resolve::{git, GitCmd};

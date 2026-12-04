@@ -14,6 +14,8 @@ import { MdActions, withMarkdown } from '../editor/markdownMode';
 
 // The merge view is only needed once a diff is opened; keep it out of the startup bundle.
 const DiffView = lazy(() => import('../editor/DiffView').then((m) => ({ default: m.DiffView })));
+// M15 View Stash tab (header + every file's diff); also lazy.
+const StashView = lazy(() => import('../editor/StashView').then((m) => ({ default: m.StashView })));
 
 function TabItem({ tab, active }: { tab: Tab; active: boolean }) {
   const { setActive, pinTab } = useStore.getState();
@@ -196,12 +198,14 @@ export function EditorArea() {
           {tabs.map((t) => <TabItem key={t.id} tab={t} active={t.id === activeId} />)}
         </div>
       </div>
-      {active && <FileHeader tab={active} />}
-      {active && <ConflictBar tab={active} />}
+      {active && active.kind !== 'stash' && <FileHeader tab={active} />}
+      {active && active.kind !== 'stash' && <ConflictBar tab={active} />}
       <div className="editor-content">
-        {active && withMarkdown(active, active.kind === 'file'
-          ? <CodeView key={active.id} tab={active} />
-          : <Suspense fallback={null}><DiffView key={active.id} tab={active} /></Suspense>)}
+        {active && (active.kind === 'stash'
+          ? <Suspense fallback={null}><StashView key={active.id} tab={active} /></Suspense>
+          : withMarkdown(active, active.kind === 'file'
+            ? <CodeView key={active.id} tab={active} />
+            : <Suspense fallback={null}><DiffView key={active.id} tab={active} /></Suspense>))}
       </div>
       <EditorFooter />
     </main>

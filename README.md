@@ -23,6 +23,7 @@ AI tools now write most of the code; the job left is reading what changed, decid
 - **Changes as cards**: status, +/− counts, a change bar and "changed 20s ago" for every file, with a pinned commit box (`⌘↵`)
 - **Diffs** side by side or inline, `F7` / `⇧F7` between changes; renames, deletions and binary files handled
 - **Inline blame**: who last changed the line you're on and when, shown after the line, with the full commit on hover. Uncommitted lines say so. Toggle with View › Inline Blame
+- **Stash**, the same as in VS Code: set changes aside from the Changes ⋯ menu (Stash, Include Untracked, Stash Staged), or right-click a file › Stash File… to set aside just that one. Apply, pop, view or drop a stash from a list showing its message, branch and age
 - **Stage, unstage, discard** per file or all at once; discards always confirm and untracked files go to the Trash
 - **Live refresh**: edits from Claude, Cursor or a terminal show up on their own
 - **Whole codebase**: file tree, quick open `⌘P`, search across files `⌘⇧F` (uses `git grep`)

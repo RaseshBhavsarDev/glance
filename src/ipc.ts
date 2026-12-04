@@ -40,6 +40,11 @@ export interface BlameCommit {
 }
 export interface BlameResult { commits: BlameCommit[]; lines: number[] }
 
+/** M15: one `git stash` entry, newest first. `index` = n in `stash@{n}`; `time` unix seconds. */
+export interface StashEntry { sha: string; index: number; time: number; message: string }
+/** Stash push scope, VS Code's Stash / Stash (Include Untracked) / Stash Staged. */
+export type StashMode = 'tracked' | 'includeUntracked' | 'staged';
+
 export interface Branch { name: string; current: boolean; remote: boolean } // remote names like "origin/feat"
 
 export interface SearchOpts { caseSensitive: boolean; regex: boolean; wholeWord: boolean }
@@ -101,6 +106,15 @@ export const api = {
   lineStats: () => invoke<LineStat[]>('line_stats'),
   /** M14. Quiet (no toast): decoration only. Blames `content` (the editor's text) for `path`. */
   blameFile: (path: string, content: string) => invoke<BlameResult>('blame_file', { path, content }),
+  // ---- M15 Git stash ----
+  /** Quiet (no toast): menus/pickers handle errors themselves. */
+  stashList: () => invoke<StashEntry[]>('stash_list'),
+  stashPush: (mode: StashMode, paths: string[], message: string) => call<void>('stash_push', { mode, paths, message }),
+  stashApply: (index: number, sha: string, pop: boolean) => call<void>('stash_apply', { index, sha, pop }),
+  stashDrop: (index: number, sha: string) => call<void>('stash_drop', { index, sha }),
+  stashShow: (sha: string) => call<Change[]>('stash_show', { sha }),
+  stashDiffSides: (sha: string, path: string, origPath: string | null, untracked: boolean) =>
+    call<DiffSides>('stash_diff_sides', { sha, path, origPath, untracked }),
   stage: (paths: string[]) => call<void>('stage', { paths }),
   unstage: (paths: string[]) => call<void>('unstage', { paths }),
   discard: (paths: string[]) => call<void>('discard', { paths }),

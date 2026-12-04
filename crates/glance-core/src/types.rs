@@ -166,6 +166,16 @@ pub struct RepoChanged {
     pub tree_changed: bool,
 }
 
+/// One `git stash` entry (M15). `index` is n in `stash@{n}`; `time` is unix seconds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StashEntry {
+    pub sha: String,
+    pub index: u32,
+    pub time: i64,
+    pub message: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
