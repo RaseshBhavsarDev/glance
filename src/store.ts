@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import {
   api, ignore, setErrorHandler,
   type Change, type DiffSides, type ReadResult, type RecentRepo, type RepoInfo,
-  type LineStat, type SearchOpts, type SearchResult, type StashEntry, type Status,
+  type LineStat, type Ignored, type DirListing, type SearchOpts, type SearchResult, type StashEntry, type Status,
 } from './ipc';
 import {
   clearBuffers, dropBuf, getBuf, isBufDirty, isPathDirty, renameBufs, syncBuf, tabStates,
@@ -118,6 +118,11 @@ interface State {
   repo: RepoInfo | null;
   recents: RecentRepo[];
   files: string[];
+  /** Git-ignored files and wholly ignored folders, shown dimmed in Files only. */
+  ignored: Ignored;
+  /** Listings of expanded folders inside ignored folders (loaded on expand). */
+  lazyDirs: Record<string, DirListing>;
+  loadDir(path: string): Promise<void>;
   status: Status | null;
 
   sidebarView: SidebarView;
@@ -222,6 +227,8 @@ let lru: string[] = [];
 /** Per-tab load sequence, to drop out-of-order / superseded loads. */
 const loadSeq = new Map<string, number>();
 
+const NO_IGNORED: Ignored = { files: [], dirs: [] };
+
 function sameStrings(a: string[], b: string[]) {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
@@ -317,6 +324,8 @@ export const useStore = create<State>()((set, get) => {
     repo: null,
     recents: [],
     files: [],
+    ignored: NO_IGNORED,
+    lazyDirs: {},
     status: null,
     sidebarView: 'explorer',
     sidebarVisible: true,
@@ -381,7 +390,7 @@ export const useStore = create<State>()((set, get) => {
         clearBuffers();
         set({
           conflicts: {}, explorerSel: null, explorerEdit: null, extraDirs: [],
-          repo, files: [], status: null, tabs: [], activeId: null, expanded: {},
+          repo, files: [], ignored: NO_IGNORED, lazyDirs: {}, status: null, tabs: [], activeId: null, expanded: {},
           cursor: null, commitMessage: '', overlay: null, lineStats: {}, changedAt: {},
           search: { ...get().search, result: null, collapsed: {} },
         });
@@ -413,11 +422,32 @@ export const useStore = create<State>()((set, get) => {
     async refreshFiles() {
       if (!get().repo) return;
       try {
-        const files = await api.listFiles();
+        const [files, ignored] = await Promise.all([
+          api.listFiles(),
+          api.listIgnored().catch(() => NO_IGNORED), // older backend: just don't show them
+        ]);
         files.sort();
+        ignored.files.sort();
+        ignored.dirs.sort();
         // Keep the old array when unchanged (avoids rebuilding tree/quick-open data and a 2nd copy).
         if (!sameStrings(files, get().files)) set({ files });
+        const old = get().ignored;
+        if (!sameStrings(ignored.files, old.files) || !sameStrings(ignored.dirs, old.dirs)) set({ ignored });
+        // Re-list the ignored folders that are open, so changes inside them show up too.
+        const lazy = get().lazyDirs;
+        const keep = Object.keys(lazy).filter((d) => get().expanded[d]);
+        const next: Record<string, DirListing> = {};
+        await Promise.all(keep.map(async (d) => { try { next[d] = await api.listDir(d); } catch { /* gone */ } }));
+        if (!sameJson(next, lazy)) set({ lazyDirs: next });
       } catch { /* toasted */ }
+    },
+    async loadDir(path) {
+      try {
+        const l = await api.listDir(path);
+        set({ lazyDirs: { ...get().lazyDirs, [path]: l } });
+      } catch {
+        set({ lazyDirs: { ...get().lazyDirs, [path]: { dirs: [], files: [] } } });
+      }
     },
 
     openFile(path, opts = {}) {

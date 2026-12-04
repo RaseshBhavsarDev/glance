@@ -2,7 +2,7 @@
 use glance_core::git::{blame, branch, diff, numstat, ops, remote, stash, status as st};
 use glance_core::watcher::WatchHandle;
 use glance_core::{
-    edit, fs, recent, repo, search as gsearch, BlameResult, Branch, Change, DiffSides, LineStat, ReadResult, RecentRepo, RepoInfo, SearchOpts,
+    edit, fs, recent, repo, search as gsearch, BlameResult, Branch, Change, DiffSides, DirListing, Ignored, LineStat, ReadResult, RecentRepo, RepoInfo, SearchOpts,
     SearchResult, StashEntry, Status,
 };
 use std::path::PathBuf;
@@ -154,6 +154,20 @@ pub async fn init_repo(window: WebviewWindow, state: State<'_, AppState>) -> R<(
 pub async fn list_files(window: WebviewWindow, state: State<'_, AppState>) -> R<Vec<String>> {
     let root = state.root(&window)?;
     blocking(move || fs::list_files(&root)).await
+}
+
+/// Git-ignored files/folders for the Files tree (shown dimmed).
+#[tauri::command]
+pub async fn list_ignored(window: WebviewWindow, state: State<'_, AppState>) -> R<Ignored> {
+    let root = state.root(&window)?;
+    blocking(move || fs::list_ignored(&root)).await
+}
+
+/// Direct children of one folder, for expanding an ignored folder like `node_modules`.
+#[tauri::command]
+pub async fn list_dir(window: WebviewWindow, state: State<'_, AppState>, path: String) -> R<DirListing> {
+    let root = state.root(&window)?;
+    blocking(move || fs::list_dir(&root, &path)).await
 }
 
 #[tauri::command]

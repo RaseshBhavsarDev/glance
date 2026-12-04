@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { dirname, useStore, type ExplorerEdit } from '../store';
-import type { ChangeCode } from '../ipc';
+import type { ChangeCode, DirListing } from '../ipc';
 import { FileIcon, IconChevronRight, IconCollapseAll, IconNewFile, IconNewFolder, IconRefresh } from '../icons';
 import { gitColorVar, statusMap } from './git';
 import { ROW_HEIGHT, useWindow } from './useWindow';
@@ -36,7 +36,7 @@ function childrenOf(files: string[], dir: string): Children {
     const f = files[i];
     if (prefix && !f.startsWith(prefix)) break;
     const slash = f.indexOf('/', prefix.length);
-    if (slash < 0) { out.push(f); continue; }
+    if (slash < 0) { if (f.length > prefix.length) out.push(f); continue; }
     const name = f.slice(prefix.length, slash);
     // All entries of one subdirectory are contiguous in the sorted list.
     if (name !== lastDir) { lastDir = name; dirs.push({ name, path: prefix + name }); }
@@ -48,17 +48,43 @@ function childrenOf(files: string[], dir: string): Children {
   return res;
 }
 
-interface Row { path: string; name: string; depth: number; dir: boolean; input?: 'newFile' | 'newFolder' }
+interface Row { path: string; name: string; depth: number; dir: boolean; input?: 'newFile' | 'newFolder'; ignored?: boolean }
+
+/**
+ * Git-ignored entries (shown dimmed, like Cursor). Ignored files sit in the tree's file list;
+ * wholly ignored folders (`node_modules`, `dist`…) are added as a `dir/` marker so they show up
+ * as folders, and their contents are listed only when expanded (`lazy`, loaded via `list_dir`).
+ */
+interface IgnoreInfo { files: Set<string>; dirs: Set<string>; lazy: Record<string, DirListing> }
+
+/** Inside (or equal to) a wholly ignored folder: its contents come from `list_dir`. */
+function inIgnoredDir(path: string, dirs: Set<string>): boolean {
+  if (!dirs.size) return false;
+  for (let p = path; p; p = dirname(p)) if (dirs.has(p)) return true;
+  return false;
+}
 
 /**
  * Flatten the expanded part of the tree into the list of visible rows. `extraDirs` are empty
  * folders created this session (not in the file list); `edit` adds the inline "new" input row.
  */
-function flatten(files: string[], expanded: Record<string, boolean>, extraDirs: string[], edit: ExplorerEdit | null): Row[] {
+function flatten(
+  files: string[], expanded: Record<string, boolean>, extraDirs: string[], edit: ExplorerEdit | null, ign: IgnoreInfo,
+): Row[] {
   const rows: Row[] = [];
   const newIn = edit && edit.kind !== 'rename' ? edit : null;
-  const walk = (dir: string, depth: number) => {
-    const c = childrenOf(files, dir);
+  const walk = (dir: string, depth: number, inLazy: boolean) => {
+    const lazy = inLazy || (dir !== '' && ign.dirs.has(dir));
+    let c: Children;
+    if (lazy) {
+      const l = ign.lazy[dir];
+      if (!l) return; // still loading
+      const pre = `${dir}/`;
+      c = {
+        dirs: l.dirs.map((n) => ({ name: n, path: pre + n })).sort((a, b) => collator.compare(a.name, b.name)),
+        files: l.files.map((n) => pre + n).sort((a, b) => collator.compare(baseOf(a), baseOf(b))),
+      };
+    } else c = childrenOf(files, dir);
     let dirs = c.dirs;
     const extra = extraDirs.filter((d) => dirname(d) === dir && !dirs.some((x) => x.path === d));
     if (extra.length) {
@@ -69,12 +95,13 @@ function flatten(files: string[], expanded: Record<string, boolean>, extraDirs: 
       rows.push({ path: `\0new:${dir}`, name: '', depth, dir: newIn.kind === 'newFolder', input: newIn.kind });
     }
     for (const d of dirs) {
-      rows.push({ path: d.path, name: d.name, depth, dir: true });
-      if (expanded[d.path]) walk(d.path, depth + 1);
+      const ignored = lazy || ign.dirs.has(d.path);
+      rows.push({ path: d.path, name: d.name, depth, dir: true, ignored });
+      if (expanded[d.path]) walk(d.path, depth + 1, lazy);
     }
-    for (const f of c.files) rows.push({ path: f, name: baseOf(f), depth, dir: false });
+    for (const f of c.files) rows.push({ path: f, name: baseOf(f), depth, dir: false, ignored: lazy || ign.files.has(f) });
   };
-  walk('', 0);
+  walk('', 0, false);
   return rows;
 }
 
@@ -106,9 +133,29 @@ export function Explorer() {
   const extraDirs = useStore((s) => s.extraDirs);
   const edit = useStore((s) => s.explorerEdit);
   const explorerSel = useStore((s) => s.explorerSel);
+  const ignored = useStore((s) => s.ignored);
+  const lazyDirs = useStore((s) => s.lazyDirs);
   const [open, setOpen] = useState(true);
   const [menu, setMenu] = useState<{ x: number; y: number; row: Row | null } | null>(null);
-  const rows = useMemo(() => flatten(files, expanded, extraDirs, edit), [files, expanded, extraDirs, edit]);
+  // Tree's file list = tracked/untracked files + ignored files + `dir/` markers for ignored folders.
+  const treeFiles = useMemo(() => {
+    if (!ignored.files.length && !ignored.dirs.length) return files;
+    return [...files, ...ignored.files, ...ignored.dirs.map((d) => `${d}/`)].sort();
+  }, [files, ignored]);
+  const ignoreSets = useMemo(() => ({ files: new Set(ignored.files), dirs: new Set(ignored.dirs) }), [ignored]);
+  const rows = useMemo(
+    () => flatten(treeFiles, expanded, extraDirs, edit, { ...ignoreSets, lazy: lazyDirs }),
+    [treeFiles, expanded, extraDirs, edit, ignoreSets, lazyDirs],
+  );
+  // List expanded ignored folders on demand (node_modules is never read until you open it).
+  const loading = useRef(new Set<string>());
+  useEffect(() => {
+    for (const d of Object.keys(expanded)) {
+      if (!expanded[d] || lazyDirs[d] || loading.current.has(d) || !inIgnoredDir(d, ignoreSets.dirs)) continue;
+      loading.current.add(d);
+      void useStore.getState().loadDir(d).finally(() => loading.current.delete(d));
+    }
+  }, [expanded, lazyDirs, ignoreSets]);
   const fileMap = statusMap(status);
   const dirMap = useMemo(() => dirDecorations(fileMap), [fileMap]);
   const activePath = activeId?.startsWith('file:') ? activeId.slice(5) : null;
@@ -366,7 +413,7 @@ const TreeRow = memo(function TreeRow({ row, top, isOpen, code, selected, edit, 
   if (row.dir) {
     return (
       <div
-        className={`row${selected ? ' selected' : ''}${edit ? ' editing' : ''}`}
+        className={`row${selected ? ' selected' : ''}${edit ? ' editing' : ''}${row.ignored ? ' ignored' : ''}`}
         style={{ ...pos, paddingLeft: pad }}
         onClick={() => { setExplorerSel(row.path); toggleExpanded(row.path); }}
         onContextMenu={(e) => onMenu(e, row)}
@@ -381,7 +428,7 @@ const TreeRow = memo(function TreeRow({ row, top, isOpen, code, selected, edit, 
   }
   return (
     <div
-      className={`row${selected ? ' selected' : ''}${edit ? ' editing' : ''}`}
+      className={`row${selected ? ' selected' : ''}${edit ? ' editing' : ''}${row.ignored ? ' ignored' : ''}`}
       style={{ ...pos, paddingLeft: pad + 16 }}
       title={row.path}
       onClick={() => { setExplorerSel(row.path); openFile(row.path, { preview: true }); }}

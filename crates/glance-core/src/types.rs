@@ -201,3 +201,20 @@ mod tests {
         assert!(serde_json::to_value(RecentRepo{path:"p".into(),name:"n".into(),opened_at:1}).unwrap().get("openedAt").is_some());
     }
 }
+
+/// Git-ignored entries for the Files tree, shown dimmed. A wholly ignored folder is one entry in
+/// `dirs` (e.g. `node_modules`) and is listed lazily with `list_dir` when expanded.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ignored {
+    pub files: Vec<String>,
+    pub dirs: Vec<String>,
+}
+
+/// One folder's direct children (names only), for lazily listed ignored folders.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DirListing {
+    pub dirs: Vec<String>,
+    pub files: Vec<String>,
+}

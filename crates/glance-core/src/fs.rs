@@ -1,6 +1,6 @@
 //! File listing and guarded file reads.
 use crate::git::git;
-use crate::types::ReadResult;
+use crate::types::{DirListing, Ignored, ReadResult};
 use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
@@ -36,6 +36,65 @@ pub fn list_files(root: &Path) -> Result<Vec<String>, String> {
 
 /// Regular files under `root`, relative with `/` separators. Symlinks are skipped entirely.
 pub fn walk_files(root: &Path, cap: usize) -> Vec<String> {
+    walk(root, cap, None)
+}
+
+/// Max entries `list_dir` returns for one folder.
+pub const MAX_DIR_ENTRIES: usize = 20_000;
+
+/// Ignored entries for the Files tree (shown dimmed, never in quick open or search).
+/// Git: `git ls-files --others --ignored --exclude-standard --directory`, so a wholly ignored
+/// folder like `node_modules` is one entry and git doesn't descend into it.
+/// Plain folders: the `WALK_SKIP` folders the listing leaves out (except `.git`).
+pub fn list_ignored(root: &Path) -> Result<Ignored, String> {
+    let mut res = Ignored::default();
+    if !crate::repo::is_git(root) {
+        let mut skipped = Vec::new();
+        walk(root, MAX_WALK_FILES, Some(&mut skipped));
+        res.dirs = skipped;
+        return Ok(res);
+    }
+    let out = git(root)
+        .args(["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"])
+        .run()?;
+    for s in out.split(|&b| b == 0).filter(|s| !s.is_empty()) {
+        let s = String::from_utf8_lossy(s);
+        match s.strip_suffix('/') {
+            Some(d) if !d.is_empty() => res.dirs.push(d.to_string()),
+            Some(_) => {}
+            None => res.files.push(s.into_owned()),
+        }
+    }
+    Ok(res)
+}
+
+/// Direct children of a repo-relative folder (names, sorted). Symlinks and `.DS_Store` skipped.
+pub fn list_dir(root: &Path, rel: &str) -> Result<DirListing, String> {
+    let dir = resolve_inside(root, rel)?.ok_or_else(|| format!("Folder not found: {rel}"))?;
+    let rd = std::fs::read_dir(&dir).map_err(|e| format!("Can't read {rel}: {e}"))?;
+    let mut res = DirListing::default();
+    for entry in rd.flatten() {
+        if res.dirs.len() + res.files.len() >= MAX_DIR_ENTRIES {
+            break;
+        }
+        let Ok(ft) = entry.file_type() else { continue };
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if ft.is_dir() {
+            if name != ".git" {
+                res.dirs.push(name);
+            }
+        } else if ft.is_file() && name != ".DS_Store" {
+            res.files.push(name);
+        }
+    }
+    res.dirs.sort();
+    res.files.sort();
+    Ok(res)
+}
+
+/// The walk behind `walk_files`; `skipped` (if given) collects the `WALK_SKIP` folders it
+/// stepped over, except `.git`.
+fn walk(root: &Path, cap: usize, mut skipped: Option<&mut Vec<String>>) -> Vec<String> {
     let mut out = Vec::new();
     let mut stack = vec![PathBuf::new()];
     while let Some(rel) = stack.pop() {
@@ -47,6 +106,10 @@ pub fn walk_files(root: &Path, cap: usize) -> Vec<String> {
             if ft.is_dir() {
                 if !WALK_SKIP.iter().any(|s| name == std::ffi::OsStr::new(s)) {
                     stack.push(child);
+                } else if let Some(v) = skipped.as_deref_mut() {
+                    if name != ".git" {
+                        v.push(child.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"));
+                    }
                 }
             } else if ft.is_file() {
                 if name == ".DS_Store" {

@@ -110,6 +110,8 @@ pub fn run() {
             commands::open_repo,
             commands::recent_repos,
             commands::list_files,
+            commands::list_ignored,
+            commands::list_dir,
             commands::init_repo,
             commands::read_file,
             commands::status,

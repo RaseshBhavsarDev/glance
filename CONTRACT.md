@@ -188,3 +188,13 @@ export type StashMode = 'tracked' | 'includeUntracked' | 'staged';
 
 - Stash commands keep git's own pathspec magic on (`git stash -u` runs `git clean -- :/` internally, which `GIT_LITERAL_PATHSPECS=1` breaks); user paths are made literal with `:(literal)`.
 - No new menu ids. UI (VS Code's flow): Changes header ⋯ › Stash submenu (Stash, Stash (Include Untracked), Stash Staged, Apply/Pop Latest Stash, Apply/Pop Stash…, View Stash…, Drop Stash…), message box and stash picker in the palette style, View Stash tab (`kind: 'stash'`, id `stash:<sha>`), right-click › Stash File… / Stash Folder… on changes. Code: `src/views/stash.ts`, `src/overlays/StashUi.tsx`, `src/editor/StashView.tsx` (lazy).
+
+## Ignored files in Files (added 4 Dec 2026)
+
+| Command | Args | Returns |
+|---|---|---|
+| `list_ignored` | – | `Ignored { files: string[]; dirs: string[] }`. Git: `git ls-files --others --ignored --exclude-standard --directory`; a wholly ignored folder (e.g. `node_modules`) is one entry in `dirs`, and git doesn't descend into it. Plain folders: the folders the walk skips (`node_modules`, `target`, `dist`…), never `.git`. |
+| `list_dir` | `path` (repo-relative folder) | `DirListing { dirs: string[]; files: string[] }`: names of direct children, sorted; symlinks, `.git` and `.DS_Store` skipped; capped at 20,000 entries; path must stay inside the repo. |
+
+- Only the Files tree uses these: ignored entries are shown dimmed. `list_files`, quick open and search still leave them out.
+- The UI calls both without error toasts (a failure just hides ignored entries). Contents of an ignored folder are listed only when it is expanded, and re-listed on file refresh while expanded.

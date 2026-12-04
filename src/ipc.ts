@@ -91,11 +91,20 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   }
 }
 
+/** Git-ignored entries; `dirs` are wholly ignored folders, listed lazily with `listDir`. */
+export interface Ignored { files: string[]; dirs: string[] }
+/** Names of one folder's direct children. */
+export interface DirListing { dirs: string[]; files: string[] }
+
 export const api = {
   pickFolder: () => call<string | null>('pick_folder'),
   openRepo: (path: string) => call<RepoInfo>('open_repo', { path }),
   recentRepos: () => call<RecentRepo[]>('recent_repos'),
   listFiles: () => call<string[]>('list_files'),
+  /** Git-ignored files and wholly ignored folders (Files tree shows them dimmed). */
+  listIgnored: () => invoke<Ignored>('list_ignored'), // quiet: a failure just hides them
+  /** Direct children of a folder, for lazily expanding an ignored folder. */
+  listDir: (path: string) => invoke<DirListing>('list_dir', { path }), // quiet: folder may be gone
   /** `git init` the open plain folder. */
   initRepo: () => call<void>('init_repo'),
   readFile: (path: string) => call<ReadResult>('read_file', { path }),
