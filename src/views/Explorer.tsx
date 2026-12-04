@@ -118,16 +118,43 @@ export function Explorer() {
   const setTree = useCallback((n: HTMLDivElement | null) => { treeEl.current = n; winRef(n); }, [winRef]);
   const sel = explorerSel;
 
-  // Follow the active editor (like Cursor's "auto reveal" selection).
-  useEffect(() => { if (activePath) useStore.getState().setExplorerSel(activePath); }, [activePath]);
-
-  const ensureVisible = useCallback((i: number) => {
+  const ensureVisible = useCallback((i: number, center = false) => {
     const el = treeEl.current;
     if (!el || i < 0) return;
     const top = i * ROW_HEIGHT;
-    if (top < el.scrollTop) el.scrollTop = top;
+    const out = top < el.scrollTop || top + ROW_HEIGHT > el.scrollTop + el.clientHeight;
+    if (center && out) el.scrollTop = Math.max(0, top - (el.clientHeight - ROW_HEIGHT) / 2);
+    else if (top < el.scrollTop) el.scrollTop = top;
     else if (top + ROW_HEIGHT > el.scrollTop + el.clientHeight) el.scrollTop = top + ROW_HEIGHT - el.clientHeight;
   }, []);
+
+  // Auto reveal (like VS Code / Cursor): when a file becomes the active tab, or the Files view
+  // is shown, expand its parent folders, select it and scroll it into view. The scroll waits
+  // for the expanded rows to exist, and only happens once per reveal, so later file-list
+  // refreshes don't yank the tree back while you're browsing elsewhere.
+  const pendingReveal = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activePath) return;
+    const s = useStore.getState();
+    const parts = activePath.split('/');
+    let exp: Record<string, boolean> | null = null;
+    for (let n = 1; n < parts.length; n++) {
+      const dir = parts.slice(0, n).join('/');
+      if (!s.expanded[dir]) (exp ??= { ...s.expanded })[dir] = true;
+    }
+    if (exp) useStore.setState({ expanded: exp });
+    s.setExplorerSel(activePath);
+    pendingReveal.current = activePath;
+  }, [activePath]);
+  useEffect(() => {
+    const p = pendingReveal.current;
+    if (!p || !open) return;
+    const i = rows.findIndex((r) => !r.dir && r.path === p);
+    if (i < 0) return; // rows not built yet (or file not listed); retry on the next rows change
+    pendingReveal.current = null;
+    // Wait a frame so the tree has its height after the sidebar/view mounts.
+    requestAnimationFrame(() => ensureVisible(i, true));
+  }, [rows, open, activePath, ensureVisible]);
 
   // Bring the inline input into view when an edit starts.
   useEffect(() => {
