@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "dmg": "zsh scripts/build-dmg.sh",
-    "release": "zsh scripts/release.sh"
+    "release": "bash scripts/release.sh",
+    "release:local": "zsh scripts/release-local.sh"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

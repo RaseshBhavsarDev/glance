@@ -56,11 +56,18 @@ From 0.2.0 on, you only download once: new versions show up inside the app (Glan
 | Open folder | `⌘O` | New window | `⌘⇧N` |
 
 ## Release (maintainer)
-1. Bump `version` in `package.json`, `src-tauri/tauri.conf.json` and `Cargo.toml` (`[workspace.package]`).
-2. Write `release-notes/<version>.md` (shown in the in-app update sheet and on GitHub).
-3. Commit, then run `npm run release`. It asks for the update-signing key password (`~/.tauri/glance.key`), builds, signs, and publishes the `.dmg`, `Glance.app.tar.gz` and `latest.json` to a GitHub release. Installed apps pick it up from `releases/latest/download/latest.json`.
+Releases are built, signed and published by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) when a `v*` tag is pushed.
 
-First time only: create the key with `npm run tauri signer generate -- -w ~/.tauri/glance.key`. The first `npm run release` writes its public key into `tauri.conf.json` and commits it. Keep the private key and its password safe: without them, installed copies can't be updated.
+1. Write `release-notes/<version>.md` (shown in the in-app update sheet and on GitHub) and commit it.
+2. Run `npm run release -- <version>` (e.g. `npm run release -- 0.2.7`). It bumps the version in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock`, commits, tags `v<version>` and pushes `main` and the tag. Nothing is built locally. (`npm run release` without a version releases the version already committed.)
+3. In GitHub › Actions › Release, press **Review deployments** › `release` › **Approve**. The update-signing key is only available to that approved job.
+4. About 10–15 minutes later the release has the `.dmg`, `Glance.app.tar.gz` (+ `.sig`) and `latest.json`. Installed apps pick it up from `releases/latest/download/latest.json`.
+
+Tags like `v1.2.3-beta.1` become prereleases, which installed apps don't receive.
+
+**Setup (done once):** a GitHub environment `release` (required reviewer, `v*` tags only) holding the secrets `TAURI_SIGNING_PRIVATE_KEY` (the contents of `~/.tauri/glance.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Never generate a new key: installed copies only accept updates signed with this one, whose public half is in `tauri.conf.json`.
+
+**Fallback if Actions is down:** `npm run release:local` builds, signs and publishes on the Mac as before (asks for the key password; reject the Actions run its tag push starts).
 
 ## Build
 ```
