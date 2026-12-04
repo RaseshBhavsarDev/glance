@@ -47,7 +47,8 @@ detach_leftover_dmgs() {
     echo "Detaching leftover disk image $dev"
     hdiutil detach "$dev" -quiet || hdiutil detach "$dev" -force -quiet || true
   done
-  rm -f target/release/bundle/macos/rw.*.dmg target/release/bundle/dmg/rw.*.dmg
+  local leftovers=(target/release/bundle/*/rw.*.dmg(N))
+  if (( ${#leftovers} )); then rm -f -- $leftovers; fi
 }
 build() { node node_modules/@tauri-apps/cli/tauri.js build 2>&1 | tee target/release-build.log; }
 
