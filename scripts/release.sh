@@ -39,7 +39,27 @@ fi
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 export TAURI_SIGNING_PRIVATE_KEY="$(cat "$KEY")"
 
-node node_modules/@tauri-apps/cli/tauri.js build
+# A failed DMG step can leave its scratch image (target/release/bundle/*/rw.*.dmg) mounted,
+# which makes the next build fail with "hdiutil: couldn't unmount ... Resource busy".
+detach_leftover_dmgs() {
+  local dev
+  for dev in $(hdiutil info | awk '/^image-path/ { m = ($0 ~ /target\/release\/bundle\/.*rw\..*Glance_.*\.dmg/) } m && /^\/dev\/disk[0-9]+[ \t]/ { print $1; m = 0 }'); do
+    echo "Detaching leftover disk image $dev"
+    hdiutil detach "$dev" -quiet || hdiutil detach "$dev" -force -quiet || true
+  done
+  rm -f target/release/bundle/macos/rw.*.dmg target/release/bundle/dmg/rw.*.dmg
+}
+build() { node node_modules/@tauri-apps/cli/tauri.js build 2>&1 | tee target/release-build.log; }
+
+mkdir -p target
+detach_leftover_dmgs
+if ! build; then
+  grep -q "bundle_dmg" target/release-build.log || exit 1
+  echo "\nDMG step failed; detaching leftover images and retrying once…"
+  detach_leftover_dmgs
+  sleep 2
+  build
+fi
 unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 
 B="target/release/bundle"
