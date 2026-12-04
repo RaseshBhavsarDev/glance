@@ -58,20 +58,34 @@ jobs:
           [[ -n "$key" && "$key" != "PLACEHOLDER_SET_BY_RELEASE_SCRIPT" ]] || { echo "::error::updater pubkey not set"; exit 1; }
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
+  # Runner images: newest GA image (retired last). Check https://github.blog/changelog/
+  # each year for "runner image retirement" notices; macos-14 was retired in late 2026.
   build-macos:
     name: Build macOS (Apple Silicon)
     needs: verify
-    runs-on: macos-14
+    runs-on: macos-26
     environment: release
     permissions:
       contents: read
     timeout-minutes: 45
     env:
       VERSION: ${{ needs.verify.outputs.version }}
+      # Oldest macOS the app runs on. Must match bundle.macOS.minimumSystemVersion in
+      # tauri.conf.json. The runner's own macOS version doesn't matter; this does.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Use Xcode 26 (the last Xcode that can target macOS 11; Xcode 27 starts at macOS 12)
+        run: |
+          set -euo pipefail
+          X=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          [[ -n "$X" ]] || { echo "::error::No Xcode 26 on this runner image; see WINDOWS_PLAN.md runner upkeep"; exit 1; }
+          sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version
+          conf=$(node -p "require('./src-tauri/tauri.conf.json').bundle.macOS.minimumSystemVersion")
+          [[ "$conf" == "$MACOSX_DEPLOYMENT_TARGET" ]] || { echo "::error::tauri.conf.json minimumSystemVersion is $conf, workflow targets $MACOSX_DEPLOYMENT_TARGET"; exit 1; }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -95,6 +109,13 @@ jobs:
           TAR="$B/macos/Glance.app.tar.gz"
           for f in "$DMG" "$TAR" "$TAR.sig"; do [[ -s "$f" ]] || { echo "::error::Missing $f"; exit 1; }; done
           codesign --verify --deep "$B/macos/Glance.app"
+          # The binary must really run on macOS 11: check the minimum OS baked into it and Info.plist.
+          PL="$B/macos/Glance.app/Contents/Info.plist"
+          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PL")
+          minos=$(vtool -show-build "$B/macos/Glance.app/Contents/MacOS/$exe" | awk '/minos/ {print $2; exit}')
+          plist=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PL")
+          echo "minos=$minos LSMinimumSystemVersion=$plist"
+          [[ "$minos" == "$MACOSX_DEPLOYMENT_TARGET" && "$plist" == "$MACOSX_DEPLOYMENT_TARGET" ]] || { echo "::error::App needs macOS $minos / $plist, expected $MACOSX_DEPLOYMENT_TARGET"; exit 1; }
           mkdir -p out
           cp "$DMG" "$TAR" "$TAR.sig" out/
           # This platform's entry for latest.json; publish merges all platforms' entries.
