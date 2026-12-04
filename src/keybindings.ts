@@ -49,6 +49,10 @@ export function handleMenu(id: MenuId) {
     case 'new-folder': if (s.repo) newEntry('newFolder'); break;
     case 'toggle-auto-save': toggleAutoSave(); break;
     case 'toggle-read-only': s.toggleReadOnly(); break;
+    case 'toggle-inline-blame':
+      s.toggleInlineBlame();
+      s.toast(`Inline Blame ${useStore.getState().inlineBlame ? 'on' : 'off'}`, 'info');
+      break;
     case 'undo': runHistory('undo'); break;
     case 'redo': runHistory('redo'); break;
     case 'toggle-terminal': toggleTerminal(); break;

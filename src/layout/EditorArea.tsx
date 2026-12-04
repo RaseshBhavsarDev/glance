@@ -127,10 +127,12 @@ function EditorFooter() {
   const cursor = useStore((s) => s.cursor);
   const readOnly = useStore((s) => s.readOnly);
   const autoSave = useStore((s) => s.autoSave);
+  const blameText = useStore((s) => s.blameText);
   const { toggleReadOnly } = useStore.getState();
   return (
     <footer className="editor-footer">
       <span className="ef-watch"><span className="watch-dot" />Watching</span>
+      {blameText && <span className="ef-item ef-blame" title="Last change to this line (View › Inline Blame)">{blameText}</span>}
       <span className="ef-spacer" />
       {autoSave && (
         <button className="ef-item" title="Auto Save is on (saves 1 s after you stop typing). Click to turn off." onClick={toggleAutoSave}>Auto Save</button>

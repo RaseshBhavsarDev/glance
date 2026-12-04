@@ -115,6 +115,7 @@ pub fn run() {
             commands::status,
             commands::diff_sides,
             commands::line_stats,
+            commands::blame_file,
             commands::stage,
             commands::unstage,
             commands::discard,

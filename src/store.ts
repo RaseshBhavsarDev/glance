@@ -134,6 +134,10 @@ interface State {
   readOnly: boolean;
   autoSave: boolean;
   conflicts: Record<string, Conflict>;
+  // M14
+  inlineBlame: boolean;
+  /** Short blame of the cursor's line for the editor footer ("Rasesh, 2 days ago"). */
+  blameText: string | null;
   explorerSel: string | null;
   explorerEdit: ExplorerEdit | null;
   extraDirs: string[];          // folders created this session that hold no files yet
@@ -188,6 +192,8 @@ interface State {
   // M10
   toggleReadOnly(): void;
   toggleAutoSave(): void;
+  toggleInlineBlame(): void;
+  setBlameText(t: string | null): void;
   markDirty(path: string, dirty: boolean): void;
   setConflict(path: string, c: Conflict | null): void;
   checkDisk(path: string): Promise<void>;
@@ -323,6 +329,8 @@ export const useStore = create<State>()((set, get) => {
     },
     readOnly: ls.get('glance.readOnly') === '1',
     autoSave: ls.get('glance.autoSave') === '1',
+    inlineBlame: ls.get('glance.inlineBlame') !== '0',
+    blameText: null,
     conflicts: {},
     explorerSel: null,
     explorerEdit: null,
@@ -606,6 +614,12 @@ export const useStore = create<State>()((set, get) => {
       ls.set('glance.readOnly', v ? '1' : '0');
       set({ readOnly: v });
     },
+    toggleInlineBlame() {
+      const v = !get().inlineBlame;
+      ls.set('glance.inlineBlame', v ? '1' : '0');
+      set({ inlineBlame: v, ...(v ? {} : { blameText: null }) });
+    },
+    setBlameText(t) { if (get().blameText !== t) set({ blameText: t }); },
     toggleAutoSave() {
       const v = !get().autoSave;
       ls.set('glance.autoSave', v ? '1' : '0');

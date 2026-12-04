@@ -149,3 +149,23 @@ Each window has its own terminal sessions; ids are unique app-wide.
 - Endpoint: `https://github.com/RaseshBhavsarDev/glance/releases/latest/download/latest.json`. Updates must be signed with the key whose public half is `plugins.updater.pubkey` in `tauri.conf.json` (written by `scripts/release.sh` on the first release).
 - **Menu id:** `check-updates` (Glance menu, "Check for Updates…"). Sent to the focused window, or to any window if none is focused.
 - Settings live in the webview's `localStorage` (`glance.update.*`): auto-check on/off, last check, snooze, skipped version. Windows stay in sync through `storage` events.
+
+## M14 additions: inline Git blame
+
+```ts
+export interface BlameCommit {
+  sha: string; author: string; email: string;
+  time: number;          // author time, unix seconds
+  summary: string;       // first line of the message
+  body: string;          // full message ('' if uncommitted or unreadable)
+  uncommitted: boolean;  // lines not in HEAD yet (all-zero sha)
+}
+export interface BlameResult { commits: BlameCommit[]; lines: number[] } // lines[i] = commit index of line i+1
+```
+
+| Command | Args | Returns | Notes |
+|---|---|---|---|
+| `blame_file` | `{ path, content }` | `BlameResult` | `git blame --porcelain --contents - -- <path>` with `content` (the editor's text) on stdin, so lines match the screen, including unsaved/uncommitted edits. `\n` is turned back into `\r\n` when the file on disk is CRLF. Full messages from one `git log --no-walk --stdin`. Not in HEAD (untracked, new, renamed, or no commits yet) → every line uncommitted. Cached per (repo, path, HEAD, content hash), 16 entries. Content over 4 MB is refused. Called quietly (no toast). |
+
+- **Menu id:** `toggle-inline-blame` (View › Inline Blame). Setting in `localStorage` `glance.inlineBlame` (`'0'` = off; on by default).
+- UI: `src/editor/blame.ts`. File tabs in git repos only (not diffs, not plain folders). Re-blames ~0.7 s after edits or live reloads settle, and when `status().head` changes.

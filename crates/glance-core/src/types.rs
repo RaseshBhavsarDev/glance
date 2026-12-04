@@ -77,6 +77,29 @@ pub struct LineStat {
     pub removed: Option<u32>,
 }
 
+/// One commit referenced by a blame (M14). `uncommitted` = lines not in HEAD yet (all-zero sha).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BlameCommit {
+    pub sha: String,
+    pub author: String,
+    pub email: String,
+    /// Author time, unix seconds.
+    pub time: i64,
+    pub summary: String,
+    /// Full commit message (empty for uncommitted lines or if it couldn't be read).
+    pub body: String,
+    pub uncommitted: bool,
+}
+
+/// Blame of a file's current contents (M14). `lines[i]` (line i+1) indexes `commits`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BlameResult {
+    pub commits: Vec<BlameCommit>,
+    pub lines: Vec<u32>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {

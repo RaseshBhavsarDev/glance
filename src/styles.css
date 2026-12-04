@@ -948,3 +948,40 @@ b.hl { color: var(--hl); }
 .about-link { gap: 4px; font-size: 13px; margin-top: 4px; background: none; border: none; padding: 0; cursor: pointer; }
 .about-copy { font-size: 12px; color: var(--fg-faint); margin-top: 14px; }
 .about-ok { margin-top: 18px; min-width: 96px; }
+
+/* ---- M14 inline Git blame (src/editor/blame.ts) ---- */
+.cm-blame-inline {
+  display: inline-block; max-width: 60ch; margin-left: 28px; vertical-align: top;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--ui-font); font-size: 12px; font-style: italic; color: var(--fg-faint);
+  cursor: default; user-select: none;
+}
+.cm-blame-inline:hover { color: var(--fg-dim); }
+.cm-blame-inline.cm-blame-uncommitted { color: var(--git-modified); opacity: 0.8; }
+.cm-tooltip:has(> .cm-blame-card) { background: transparent; border: none; }
+.cm-blame-card {
+  width: 340px; max-width: calc(100vw - 48px); padding: 12px 14px; border-radius: 10px;
+  background: var(--widget-bg); border: 1px solid var(--widget-border); box-shadow: 0 12px 32px var(--widget-shadow);
+  font-family: var(--ui-font); font-size: 12.5px; line-height: 1.45; color: var(--fg); white-space: normal;
+}
+.bc-head { display: flex; align-items: center; gap: 10px; }
+.bc-avatar {
+  width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 600; color: #fff;
+}
+.bc-who { min-width: 0; }
+.bc-name { color: var(--fg-strong); font-weight: 600; }
+.bc-email { color: var(--fg-faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-date { color: var(--fg-dim); margin: 8px 0 6px; }
+.bc-subject { color: var(--fg-strong); font-weight: 600; overflow-wrap: anywhere; }
+.bc-body { color: var(--fg-dim); margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+.bc-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+.bc-sha { font-family: var(--code-font); font-size: 11.5px; padding: 2px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); }
+.bc-copy {
+  font: inherit; font-size: 11.5px; padding: 2px 8px; border-radius: 5px; cursor: pointer;
+  background: none; color: var(--fg-dim); border: 1px solid var(--btn-border);
+}
+.bc-copy:hover { color: var(--fg); }
+.ef-blame { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
+@media (prefers-reduced-motion: no-preference) { .cm-blame-card { animation: bc-in 120ms var(--ease); } }
+@keyframes bc-in { from { opacity: 0; transform: translateY(-2px); } }

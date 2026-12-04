@@ -33,6 +33,13 @@ export interface DiffSides { original: ReadResult; modified: ReadResult }
 /** M12: added/removed line counts; null = binary or not counted. */
 export interface LineStat { path: string; staged: boolean; added: number | null; removed: number | null }
 
+/** M14 inline blame. `lines[i]` (line i+1) indexes `commits`; `time` is unix seconds. */
+export interface BlameCommit {
+  sha: string; author: string; email: string; time: number; summary: string; body: string;
+  uncommitted: boolean;      // lines not committed yet (all-zero sha)
+}
+export interface BlameResult { commits: BlameCommit[]; lines: number[] }
+
 export interface Branch { name: string; current: boolean; remote: boolean } // remote names like "origin/feat"
 
 export interface SearchOpts { caseSensitive: boolean; regex: boolean; wholeWord: boolean }
@@ -49,6 +56,8 @@ export type MenuId =
   | 'md-preview' | 'md-preview-side'
   // M10
   | 'save' | 'save-all' | 'new-file' | 'new-folder' | 'toggle-auto-save' | 'toggle-read-only'
+  // M14
+  | 'toggle-inline-blame'
   | 'undo' | 'redo'
   // M11
   | 'toggle-terminal' | 'new-terminal'
@@ -90,6 +99,8 @@ export const api = {
     call<DiffSides>('diff_sides', { path, staged, origPath }),
   /** Quiet (no toast): decoration only. */
   lineStats: () => invoke<LineStat[]>('line_stats'),
+  /** M14. Quiet (no toast): decoration only. Blames `content` (the editor's text) for `path`. */
+  blameFile: (path: string, content: string) => invoke<BlameResult>('blame_file', { path, content }),
   stage: (paths: string[]) => call<void>('stage', { paths }),
   unstage: (paths: string[]) => call<void>('unstage', { paths }),
   discard: (paths: string[]) => call<void>('discard', { paths }),

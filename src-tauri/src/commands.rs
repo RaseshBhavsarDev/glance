@@ -1,8 +1,8 @@
 //! Thin #[tauri::command] wrappers. All git/fs work runs on a blocking thread.
-use glance_core::git::{branch, diff, numstat, ops, remote, status as st};
+use glance_core::git::{blame, branch, diff, numstat, ops, remote, status as st};
 use glance_core::watcher::WatchHandle;
 use glance_core::{
-    edit, fs, recent, repo, search as gsearch, Branch, DiffSides, LineStat, ReadResult, RecentRepo, RepoInfo, SearchOpts,
+    edit, fs, recent, repo, search as gsearch, BlameResult, Branch, DiffSides, LineStat, ReadResult, RecentRepo, RepoInfo, SearchOpts,
     SearchResult, Status,
 };
 use std::path::PathBuf;
@@ -173,6 +173,13 @@ pub async fn status(window: WebviewWindow, state: State<'_, AppState>) -> R<Stat
 pub async fn line_stats(window: WebviewWindow, state: State<'_, AppState>) -> R<Vec<LineStat>> {
     let root = state.root(&window)?;
     blocking(move || numstat::line_stats(&root)).await
+}
+
+/// M14: blame of the editor's current text (`content`) for `path`.
+#[tauri::command]
+pub async fn blame_file(window: WebviewWindow, state: State<'_, AppState>, path: String, content: String) -> R<BlameResult> {
+    let root = state.root(&window)?;
+    blocking(move || blame::blame(&root, &path, &content)).await
 }
 
 #[tauri::command]

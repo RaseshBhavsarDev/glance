@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { EditorState, Transaction } from '@codemirror/state';
+import { Compartment, EditorState, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useStore, type Tab } from '../store';
 import { languageFor } from './languages';
@@ -7,10 +7,14 @@ import { editingSupport, makeCompartments, readOnlyFacets, themeFor, useDarkMode
 import { EditorMessage, describe } from './Message';
 import { activeEditor, getBuf, isBufDirty, syncBuf, tabStates, textToDoc, viewPaths } from './buffers';
 import { editTracker } from '../editing';
+import { inlineBlame } from './blame';
 
 // Shared by all file views (a Compartment is only a key), so stored states can be re-mounted.
 const comps = makeCompartments();
 const editFacets = (readOnly: boolean) => (readOnly ? readOnlyFacets() : []);
+// M14: View › Inline Blame (git repos only).
+const blameComp = new Compartment();
+const blameExt = (on: boolean) => (on && useStore.getState().repo?.git ? inlineBlame() : []);
 
 const cursorTracker = EditorView.updateListener.of((u) => {
   if (u.selectionSet || u.docChanged) {
@@ -35,6 +39,7 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
   const viewRef = useRef<EditorView | null>(null);
   const dark = useDarkMode();
   const readOnly = useStore((s) => s.readOnly);
+  const blameOn = useStore((s) => s.inlineBlame);
   const lastVersion = useRef(tab.version);
   const lastReveal = useRef<number | null>(null);
 
@@ -70,6 +75,7 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
           c.edit.of(editFacets(ro)),
           c.theme.of(themeFor(dark)),
           c.lang.of([]),
+          blameComp.of([]),
           cursorTracker,
           editTracker,
           focusTracker,
@@ -80,7 +86,10 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
     viewPaths.set(view, tab.path);
     activeEditor.view = view;
     // A stored state may carry an old theme / mode.
-    view.dispatch({ effects: [c.theme.reconfigure(themeFor(dark)), c.edit.reconfigure(editFacets(ro))] });
+    view.dispatch({ effects: [
+      c.theme.reconfigure(themeFor(dark)), c.edit.reconfigure(editFacets(ro)),
+      blameComp.reconfigure(blameExt(useStore.getState().inlineBlame)),
+    ] });
     // The buffer may have been edited (dirty) elsewhere, e.g. in the working-tree diff.
     useStore.getState().markDirty(tab.path, isBufDirty(buf));
     viewRef.current = view;
@@ -120,6 +129,11 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
   useEffect(() => {
     viewRef.current?.dispatch({ effects: comps.edit.reconfigure(editFacets(readOnly)) });
   }, [readOnly]);
+
+  // Inline Blame switch.
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: blameComp.reconfigure(blameExt(blameOn)) });
+  }, [blameOn]);
 
   // Live reload: replace the doc in place, preserving scroll. Unsaved edits are never replaced.
   useEffect(() => {

@@ -26,6 +26,7 @@ pub const IDS: &[&str] = &[
     "new-folder",
     "toggle-auto-save",
     "toggle-read-only",
+    "toggle-inline-blame",
     "undo",
     "redo",
 ];
@@ -91,6 +92,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, "md-preview", "Open Markdown Preview", Some("CmdOrCtrl+Shift+V"))?)
         .item(&item(app, "md-preview-side", "Open Markdown Preview to the Side (⌘K V)", None)?)
         .item(&item(app, "toggle-read-only", "Read-Only Mode", None)?)
+        .item(&item(app, "toggle-inline-blame", "Inline Blame", None)?)
         .separator()
         .item(&item(app, "toggle-terminal", "Terminal", Some("Ctrl+Backquote"))?)
         .item(&item(app, "new-terminal", "New Terminal", Some("Ctrl+Shift+Backquote"))?)

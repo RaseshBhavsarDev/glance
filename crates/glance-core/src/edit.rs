@@ -70,13 +70,13 @@ fn must_exist(p: &Path, rel: &str) -> Result<std::fs::Metadata, String> {
 }
 
 /// `\r\n` is the majority line ending in `bytes`.
-fn is_crlf(bytes: &[u8]) -> bool {
+pub(crate) fn is_crlf(bytes: &[u8]) -> bool {
     let crlf = bytes.windows(2).filter(|w| w == b"\r\n").count();
     let lf = bytes.iter().filter(|&&b| b == b'\n').count();
     crlf > 0 && crlf * 2 > lf
 }
 
-fn to_crlf(s: &str) -> String {
+pub(crate) fn to_crlf(s: &str) -> String {
     s.replace("\r\n", "\n").replace('\n', "\r\n")
 }
 
