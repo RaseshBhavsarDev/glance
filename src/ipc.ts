@@ -62,6 +62,14 @@ export interface SearchMatch { line: number; text: string }              // line
 export interface SearchFile { path: string; matches: SearchMatch[] }
 export interface SearchResult { files: SearchFile[]; truncated: boolean } // cap 2000 matches
 
+/** M19 large file viewer (files over 2 MB). Line numbers are 0-based. */
+export interface BigProgress { id: number; lines: number; indexed: number; size: number; done: boolean; generation: number }
+export interface BigLines { start: number; lines: string[]; cut: number[] } // cut: indexes into lines
+export interface BigSearchOpts { caseSensitive: boolean; regex: boolean }
+export interface BigSearchBatch {
+  id: number; searchId: number; hits: number[]; scanned: number; size: number; done: boolean; truncated: boolean;
+}
+
 export interface RepoChanged { paths: string[]; gitChanged: boolean; treeChanged: boolean }
 
 export type MenuId =
@@ -118,6 +126,15 @@ export const api = {
   /** `git init` the open plain folder. */
   initRepo: () => call<void>('init_repo'),
   readFile: (path: string) => call<ReadResult>('read_file', { path }),
+  // M19 large file viewer
+  bigOpen: (path: string) => call<BigProgress>('big_open', { path }),
+  bigLines: (id: number, start: number, count: number) => invoke<BigLines>('big_lines', { id, start, count }),
+  /** Resolves when done or superseded; hits arrive as `bigfile-search` events tagged with `token`. */
+  bigSearch: (id: number, query: string, opts: BigSearchOpts, token: number) =>
+    invoke<void>('big_search', { id, query, opts, token }),
+  bigSearchCancel: (id: number) => invoke<void>('big_search_cancel', { id }).catch(ignore),
+  bigRefresh: (id: number) => invoke<void>('big_refresh', { id }).catch(ignore),
+  bigClose: (id: number) => invoke<void>('big_close', { id }).catch(ignore),
   status: () => call<Status>('status'),
   diffSides: (path: string, staged: boolean, origPath: string | null) =>
     call<DiffSides>('diff_sides', { path, staged, origPath }),
@@ -199,6 +216,13 @@ export function onTerminalExit(fn: (e: TerminalExit) => void): Promise<UnlistenF
 
 export function onRepoChanged(fn: (e: RepoChanged) => void): Promise<UnlistenFn> {
   return listen<RepoChanged>('repo-changed', (ev) => fn(ev.payload));
+}
+
+export function onBigProgress(fn: (e: BigProgress) => void): Promise<UnlistenFn> {
+  return listen<BigProgress>('bigfile-progress', (ev) => fn(ev.payload));
+}
+export function onBigSearch(fn: (e: BigSearchBatch) => void): Promise<UnlistenFn> {
+  return listen<BigSearchBatch>('bigfile-search', (ev) => fn(ev.payload));
 }
 
 export function onMenu(fn: (id: MenuId) => void): Promise<UnlistenFn> {

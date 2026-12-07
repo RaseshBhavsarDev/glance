@@ -222,3 +222,26 @@ export interface RepoOp {
 - Watcher: `.git/MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD` count as git changes.
 - `GitCmd::env(k, v)` added (extra env vars for one git call).
 - UI: conflict blocks are parsed and resolved in the editor (`src/editor/mergeConflicts.ts`); no Rust involved. Store: `mergeCounts: Record<path, number>`. Actions: `src/views/merge.ts`.
+
+## M19 additions: large file viewer (added 7 Dec 2026)
+
+`read_file` still returns `tooLarge` for text files over 2 MB, but now sniffs the first 8 KB first: a NUL byte → `binary`. The UI opens `tooLarge` file tabs in the read-only large file viewer (`src/editor/BigFileView.tsx`) instead of a message.
+
+```ts
+export interface BigProgress { id: number; lines: number; indexed: number; size: number; done: boolean; generation: number }
+export interface BigLines { start: number; lines: string[]; cut: number[] }   // 0-based; cut = indexes of lines cut at 10,000 bytes
+export interface BigSearchOpts { caseSensitive: boolean; regex: boolean }
+export interface BigSearchBatch { id: number; searchId: number; hits: number[]; scanned: number; size: number; done: boolean; truncated: boolean }
+```
+
+| Command | Args | Returns | Notes |
+|---|---|---|---|
+| `big_open` | `{ path }` | `BigProgress` | Starts a background indexer (`glance-core/src/bigfile.rs`): sparse index, a checkpoint every 1,024 lines or 1 MB. Plain reads, no mmap (logs get truncated under us). Progress goes to the calling window as `bigfile-progress` events (~10/s, plus one when caught up). |
+| `big_lines` | `{ id, start, count }` | `BigLines` | Up to 5,000 lines from `start`; `\r` stripped, invalid UTF-8 replaced. Quiet (no toast). |
+| `big_search` | `{ id, query, opts, token }` | `void` | Regex (Rust `regex` syntax) or plain text, over the whole file as indexed at the start. Hits stream as `bigfile-search` events with `searchId = token`; at most 1,000,000 kept (`truncated`). A newer search or `big_search_cancel` stops it. Resolves when done or stopped. |
+| `big_search_cancel` | `{ id }` | `void` | |
+| `big_refresh` | `{ id }` | `void` | The UI calls it when `repo-changed` lists the file. Growth is indexed incrementally; a shrink (`pm2 flush`) or a replaced file (rotation) starts over with `generation + 1`. |
+| `big_close` | `{ id }` | `void` | Also done for every file of a window when the window closes. |
+
+- Ids belong to the window that opened them; other windows get "This file is no longer open".
+- UI: opens at the end with Follow on for `*.log`/`.out`/`.err` and files under a `log/` or `logs/` folder, at the top otherwise. No Editable toggle; header badge "Large file · read-only". Footer shows `Ln a–b of N · size`. ANSI SGR colours are rendered (`src/editor/ansi.ts`); other escape codes are dropped. No line wrapping.

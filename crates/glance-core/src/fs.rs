@@ -148,7 +148,8 @@ pub fn resolve_inside(root: &Path, rel: &str) -> Result<Option<PathBuf>, String>
     }
 }
 
-/// Read a worktree file. Missing → `Missing`; >2 MB → `TooLarge`; NUL in first 8 KB → `Binary`.
+/// Read a worktree file. Missing → `Missing`; NUL in first 8 KB → `Binary`; other files over
+/// 2 MB → `TooLarge` (the UI opens those in the large file viewer, M19).
 pub fn read_file(root: &Path, rel: &str) -> Result<ReadResult, String> {
     let Some(abs) = resolve_inside(root, rel)? else {
         return Ok(ReadResult::Missing);
@@ -158,6 +159,14 @@ pub fn read_file(root: &Path, rel: &str) -> Result<ReadResult, String> {
         return Err(format!("{rel} is a directory"));
     }
     if meta.len() > MAX_SIZE {
+        use std::io::Read;
+        let mut head = Vec::with_capacity(SNIFF);
+        std::fs::File::open(&abs)
+            .and_then(|f| f.take(SNIFF as u64).read_to_end(&mut head))
+            .map_err(|e| format!("{rel}: {e}"))?;
+        if head.contains(&0) {
+            return Ok(ReadResult::Binary { size: meta.len() });
+        }
         return Ok(ReadResult::TooLarge { size: meta.len() });
     }
     match std::fs::read(&abs) {
@@ -204,5 +213,16 @@ mod tests {
     fn classify_works() {
         assert_eq!(classify(b"hi".to_vec()), ReadResult::Text { content: "hi".into(), hash: sha256_hex(b"hi") });
         assert_eq!(classify(vec![1, 0, 2]), ReadResult::Binary { size: 3 });
+    }
+    #[test]
+    fn large_files_are_sniffed() {
+        let d = tempfile::tempdir().unwrap();
+        let big = vec![b'a'; MAX_SIZE as usize + 10];
+        std::fs::write(d.path().join("t.log"), &big).unwrap();
+        let mut bin = big.clone();
+        bin[100] = 0;
+        std::fs::write(d.path().join("b.bin"), &bin).unwrap();
+        assert_eq!(read_file(d.path(), "t.log").unwrap(), ReadResult::TooLarge { size: big.len() as u64 });
+        assert_eq!(read_file(d.path(), "b.bin").unwrap(), ReadResult::Binary { size: big.len() as u64 });
     }
 }

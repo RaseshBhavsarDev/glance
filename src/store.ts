@@ -150,6 +150,8 @@ interface State {
   inlineBlame: boolean;
   /** Short blame of the cursor's line for the editor footer ("Rasesh, 2 days ago"). */
   blameText: string | null;
+  /** M19: large file viewer's footer text ("Ln 1–40 of 2,847,317 · 524.6 MB"), null otherwise. */
+  bigInfo: string | null;
   /** M18: conflict blocks per open file path (from the editor). */
   mergeCounts: Record<string, number>;
   explorerSel: string | null;
@@ -352,6 +354,7 @@ export const useStore = create<State>()((set, get) => {
     autoSave: ls.get('glance.autoSave') === '1',
     inlineBlame: ls.get('glance.inlineBlame') !== '0',
     blameText: null,
+    bigInfo: null,
     mergeCounts: {},
     conflicts: {},
     explorerSel: null,

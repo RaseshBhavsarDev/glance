@@ -1218,9 +1218,11 @@ name = "glance-core"
 version = "0.2.7"
 dependencies = [
  "libc",
+ "memchr",
  "notify",
  "notify-debouncer-full",
  "portable-pty",
+ "regex",
  "serde",
  "serde_json",
  "sha2 0.10.9",

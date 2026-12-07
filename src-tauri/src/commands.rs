@@ -8,7 +8,8 @@ use glance_core::{
 use std::path::PathBuf;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use glance_core::bigfile::{BigFile, BigLines, BigProgress, BigSearchOpts};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
@@ -26,6 +27,8 @@ pub struct AppState {
     /// Windows whose close the UI has confirmed (`confirm_close`).
     close_allowed: Mutex<HashSet<String>>,
     quit_allowed: AtomicBool,
+    /// M19 large files open in viewers: id → (window label, file).
+    big: Mutex<HashMap<u64, (String, Arc<BigFile>)>>,
 }
 
 impl AppState {
@@ -48,6 +51,23 @@ impl AppState {
         }
         if let Ok(mut c) = self.close_allowed.lock() {
             c.remove(label);
+        }
+        if let Ok(mut b) = self.big.lock() {
+            b.retain(|_, (l, f)| {
+                if l == label {
+                    f.close();
+                }
+                l != label
+            });
+        }
+    }
+
+    /// A large file opened by this window.
+    fn big(&self, window: &WebviewWindow, id: u64) -> Result<Arc<BigFile>, String> {
+        let m = self.big.lock().map_err(|_| "Internal state error".to_string())?;
+        match m.get(&id) {
+            Some((l, f)) if l == window.label() => Ok(f.clone()),
+            _ => Err("This file is no longer open. Please reopen it.".into()),
         }
     }
 
@@ -174,6 +194,74 @@ pub async fn list_dir(window: WebviewWindow, state: State<'_, AppState>, path: S
 pub async fn read_file(window: WebviewWindow, state: State<'_, AppState>, path: String) -> R<ReadResult> {
     let root = state.root(&window)?;
     blocking(move || fs::read_file(&root, &path)).await
+}
+
+/// M19: open a large text file in the viewer. Indexing runs in the background and reports
+/// `bigfile-progress` events to the calling window.
+#[tauri::command]
+pub async fn big_open(app: AppHandle, window: WebviewWindow, state: State<'_, AppState>, path: String) -> R<BigProgress> {
+    let root = state.root(&window)?;
+    let label = window.label().to_string();
+    let l2 = label.clone();
+    let bf = blocking(move || {
+        let abs = fs::resolve_inside(&root, &path)?.ok_or_else(|| format!("{path} does not exist."))?;
+        BigFile::open(&abs, move |p| {
+            let _ = app.emit_to(l2.as_str(), "bigfile-progress", p);
+        })
+    })
+    .await?;
+    let p = bf.progress();
+    state.big.lock().map_err(|_| "Internal state error".to_string())?.insert(bf.id, (label, Arc::new(bf)));
+    Ok(p)
+}
+
+#[tauri::command]
+pub async fn big_lines(window: WebviewWindow, state: State<'_, AppState>, id: u64, start: u64, count: u64) -> R<BigLines> {
+    let bf = state.big(&window, id)?;
+    blocking(move || bf.lines(start, count)).await
+}
+
+/// Search the whole file; hits stream as `bigfile-search` events carrying `token` as `searchId`.
+/// Resolves when the search finishes or is superseded.
+#[tauri::command]
+pub async fn big_search(
+    app: AppHandle, window: WebviewWindow, state: State<'_, AppState>,
+    id: u64, query: String, opts: BigSearchOpts, token: u64,
+) -> R<()> {
+    let bf = state.big(&window, id)?;
+    let label = window.label().to_string();
+    blocking(move || {
+        bf.search(&query, opts, |mut b| {
+            b.search_id = token;
+            let _ = app.emit_to(label.as_str(), "bigfile-search", b);
+        })
+        .map(|_| ())
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn big_search_cancel(window: WebviewWindow, state: State<'_, AppState>, id: u64) -> R<()> {
+    state.big(&window, id)?.cancel_search();
+    Ok(())
+}
+
+/// The file changed on disk: index new lines, or start over if it shrank or was replaced.
+#[tauri::command]
+pub fn big_refresh(window: WebviewWindow, state: State<'_, AppState>, id: u64) -> R<()> {
+    state.big(&window, id)?.refresh();
+    Ok(())
+}
+
+#[tauri::command]
+pub fn big_close(window: WebviewWindow, state: State<'_, AppState>, id: u64) -> R<()> {
+    let mut m = state.big.lock().map_err(|_| "Internal state error".to_string())?;
+    if m.get(&id).is_some_and(|(l, _)| l == window.label()) {
+        if let Some((_, f)) = m.remove(&id) {
+            f.close(); // stops the indexer and any search still running
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]

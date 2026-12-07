@@ -33,6 +33,7 @@ AI tools now write most of the code; the job left is reading what changed, decid
 - **Branches and sync** in the title bar: switch branch, pull (fast-forward only) and push with your own git, SSH keys and credentials
 - **Light editing** for quick fixes, including inside a diff, with conflict checks when the AI edits the same file
 - **Markdown preview** (`⌘⇧V`, Mermaid diagrams) and a **built-in terminal** (`` ⌃` ``) with your own shell
+- **Huge files and logs**: text files over 2 MB, like a 500 MB pm2 log, open in a read-only viewer in about a second, with memory staying flat however big the file is. Logs open at the newest line and follow new output live; search the whole file with match counts and scrollbar marks; log colours shown as colours
 - **Plain folders** work too, with one-click Initialize Git
 - **Optional in-app updates**: a quiet banner when a new version is out; install with one click, remind me later, or skip that version. The daily check can be turned off
 - **Private**: no AI, no accounts, no telemetry. Network use is your own pull/push and the optional update check

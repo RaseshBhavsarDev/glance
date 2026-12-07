@@ -60,7 +60,9 @@ function EditorActions({ tab }: { tab: Tab }) {
     ? (status?.unstaged.find((c) => c.path === tab.path) ?? status?.staged.find((c) => c.path === tab.path))
     : undefined;
   const changeStaged = !!change && !status?.unstaged.some((c) => c.path === tab.path);
-  const editable = tab.kind === 'file' || (tab.kind === 'diff' && !tab.staged);
+  // M19: large files open read-only, so there is no Editable toggle for them.
+  const large = tab.kind === 'file' && tab.content?.kind === 'tooLarge';
+  const editable = (tab.kind === 'file' && !large) || (tab.kind === 'diff' && !tab.staged);
   return (
     <div className="editor-actions">
       {tab.kind === 'diff' && (
@@ -116,6 +118,9 @@ function FileHeader({ tab }: { tab: Tab }) {
           {basename(tab.path)}
           {code && <span className="fh-code" style={{ color: gitColorVar(code) }}>{code}</span>}
           {isLive(at, now) && <span className="live-dot" title="Changed in the last minute" />}
+          {tab.kind === 'file' && tab.content?.kind === 'tooLarge' && (
+            <span className="fh-badge" title="Files over 2 MB open in the large file viewer: read-only, and only the lines on screen are loaded.">Large file · read-only</span>
+          )}
         </span>
         <span className="fh-meta">
           {[dir || 'repo root', where].filter(Boolean).join(' · ')}
@@ -133,6 +138,7 @@ function EditorFooter() {
   const readOnly = useStore((s) => s.readOnly);
   const autoSave = useStore((s) => s.autoSave);
   const blameText = useStore((s) => s.blameText);
+  const bigInfo = useStore((s) => s.bigInfo);
   const { toggleReadOnly } = useStore.getState();
   return (
     <footer className="editor-footer">
@@ -146,6 +152,7 @@ function EditorFooter() {
         <button className="ef-item ef-pill" title="Read-Only Mode: click to allow editing" onClick={toggleReadOnly}><IconLock /> Read-only</button>
       )}
       {cursor && <span className="ef-item num">Ln {cursor.line}, Col {cursor.col}</span>}
+      {bigInfo && <span className="ef-item num">{bigInfo}</span>}
     </footer>
   );
 }

@@ -9,6 +9,7 @@ import { activeEditor, getBuf, isBufDirty, syncBuf, tabStates, textToDoc, viewPa
 import { editTracker } from '../editing';
 import { inlineBlame } from './blame';
 import { mergeConflicts } from './mergeConflicts';
+import { BigFileView } from './BigFileView';
 
 // Shared by all file views (a Compartment is only a key), so stored states can be re-mounted.
 const comps = makeCompartments();
@@ -31,6 +32,8 @@ const focusTracker = EditorView.domEventHandlers({
 export function CodeView({ tab }: { tab: Tab }) {
   if (tab.error) return <EditorMessage text={tab.error} path={tab.path} />;
   if (!tab.content) return <div className="editor-loading" />;
+  // M19: text files over 2 MB open in the read-only large file viewer.
+  if (tab.content.kind === 'tooLarge') return <BigFileView tab={tab} />;
   if (tab.content.kind !== 'text') return <EditorMessage text={describe(tab.content)} path={tab.path} />;
   return <TextView tab={tab} text={tab.content.content} hash={tab.content.hash} />;
 }

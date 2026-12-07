@@ -11,6 +11,8 @@ notify-debouncer-full = "0.5"
 trash = "5"
 sha2 = "0.10"
 portable-pty = "0.9"
+memchr = "2"
+regex = "1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
