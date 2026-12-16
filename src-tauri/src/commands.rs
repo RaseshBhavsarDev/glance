@@ -16,6 +16,44 @@ use tauri_plugin_dialog::DialogExt;
 struct OpenRepo {
     root: PathBuf,
     _watcher: Option<WatchHandle>,
+    /// Why live updates stopped (watcher failed to start or reported an error); None = fine.
+    watch_error: Arc<Mutex<Option<String>>>,
+}
+
+/// Start the file watcher for `label`'s window. A failure is kept in `slot` (and later runtime
+/// errors are too, with a `watch-paused` event) instead of blocking the repo from opening.
+fn start_watcher(app: &AppHandle, label: &str, root: &std::path::Path, slot: &Arc<Mutex<Option<String>>>) -> Option<WatchHandle> {
+    let emitter = app.clone();
+    let target = label.to_string();
+    let err_app = app.clone();
+    let err_target = label.to_string();
+    let err_slot = slot.clone();
+    let res = glance_core::watcher::watch_with_errors(
+        root,
+        move |ev| {
+            let _ = emitter.emit_to(target.as_str(), "repo-changed", ev);
+        },
+        move |e| {
+            eprintln!("watcher: {e}");
+            if let Ok(mut s) = err_slot.lock() {
+                if s.is_none() {
+                    *s = Some(e.clone());
+                    let _ = err_app.emit_to(err_target.as_str(), "watch-paused", e);
+                }
+            }
+        },
+    );
+    let (handle, err) = match res {
+        Ok(h) => (Some(h), None),
+        Err(e) => {
+            eprintln!("watcher: {e}");
+            (None, Some(e))
+        }
+    };
+    if let Ok(mut s) = slot.lock() {
+        *s = err;
+    }
+    handle
 }
 
 /// One open repo per window, keyed by window label.
@@ -136,26 +174,50 @@ pub async fn open_repo(
     let app2 = app.clone();
     let label = window.label().to_string();
     let target = label.clone();
+    let watch_error = Arc::new(Mutex::new(None));
+    let slot = watch_error.clone();
     let (root, info, watcher) = blocking(move || {
         let (root, info) = repo::open(std::path::Path::new(&path))?;
         if let Ok(dir) = data_dir(&app2) {
             let _ = recent::add(&dir, &info.root, &info.name);
         }
-        let emitter = app2.clone();
-        // A watcher failure shouldn't block opening the repo.
-        let watcher = glance_core::watcher::watch(&root, move |ev| {
-            let _ = emitter.emit_to(target.as_str(), "repo-changed", ev);
-        })
-        .map_err(|e| eprintln!("watcher: {e}"))
-        .ok();
+        // A watcher failure shouldn't block opening the repo; the UI asks `watch_status`.
+        let watcher = start_watcher(&app2, &target, &root, &slot);
         Ok((root, info, watcher))
     })
     .await?;
     let mut guard = state.repos.lock().map_err(|_| "Internal state error".to_string())?;
-    guard.insert(label, OpenRepo { root, _watcher: watcher }); // old watcher dropped → stopped
+    guard.insert(label, OpenRepo { root, _watcher: watcher, watch_error }); // old watcher dropped → stopped
     drop(guard);
     let _ = window.set_title(&format!("{} — Glance", info.name));
     Ok(info)
+}
+
+/// Why live updates are paused for this window's folder, or None when the watcher is running.
+#[tauri::command]
+pub fn watch_status(window: WebviewWindow, state: State<'_, AppState>) -> R<Option<String>> {
+    let m = state.repos.lock().map_err(|_| "Internal state error".to_string())?;
+    Ok(m.get(window.label()).and_then(|r| r.watch_error.lock().ok().and_then(|e| e.clone())))
+}
+
+/// "Live updates paused" → click: start the watcher again. Err = still not watching (reason).
+#[tauri::command]
+pub async fn restart_watcher(app: AppHandle, window: WebviewWindow, state: State<'_, AppState>) -> R<()> {
+    let root = state.root(&window)?;
+    let label = window.label().to_string();
+    let slot = Arc::new(Mutex::new(None));
+    let (s2, l2) = (slot.clone(), label.clone());
+    let watcher = blocking(move || Ok(start_watcher(&app, &l2, &root, &s2))).await?;
+    let err = slot.lock().ok().and_then(|e| e.clone());
+    let mut m = state.repos.lock().map_err(|_| "Internal state error".to_string())?;
+    if let Some(r) = m.get_mut(&label) {
+        r._watcher = watcher; // old one dropped → stopped
+        r.watch_error = slot;
+    }
+    match err {
+        Some(e) => Err(format!("Live updates are still paused: {e}")),
+        None => Ok(()),
+    }
 }
 
 #[tauri::command]

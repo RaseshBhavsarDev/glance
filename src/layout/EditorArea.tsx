@@ -139,11 +139,12 @@ function EditorFooter() {
   const autoSave = useStore((s) => s.autoSave);
   const blameText = useStore((s) => s.blameText);
   const bigInfo = useStore((s) => s.bigInfo);
-  const { toggleReadOnly } = useStore.getState();
+  const watchPaused = useStore((s) => s.watchPaused);
+  const { toggleReadOnly, retryWatch } = useStore.getState();
   return (
     <footer className="editor-footer">
-      <span className="ef-watch"><span className="watch-dot" />Watching</span>
-      {blameText && <span className="ef-item ef-blame" title="Last change to this line (View › Inline Blame)">{blameText}</span>}
+      {watchPaused && <PausedButton reason={watchPaused} onRetry={retryWatch} />}
+      {blameText && <span className="ef-item ef-blame" title="Last change to this line (View › Line History)">{blameText}</span>}
       <span className="ef-spacer" />
       {autoSave && (
         <button className="ef-item" title="Auto Save is on (saves 1 s after you stop typing). Click to turn off." onClick={toggleAutoSave}>Auto Save</button>
@@ -154,6 +155,19 @@ function EditorFooter() {
       {cursor && <span className="ef-item num">Ln {cursor.line}, Col {cursor.col}</span>}
       {bigInfo && <span className="ef-item num">{bigInfo}</span>}
     </footer>
+  );
+}
+
+/** Shown only when the file watcher stopped: changes made outside Glance won't appear until retried. */
+export function PausedButton({ reason, onRetry }: { reason: string; onRetry: () => void }) {
+  return (
+    <button
+      className="ef-item ef-paused"
+      title={`Glance isn't picking up changes made outside the app right now (${reason}). Click to try again.`}
+      onClick={onRetry}
+    >
+      <span className="paused-dot" />Live updates paused · Retry
+    </button>
   );
 }
 

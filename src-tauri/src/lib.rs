@@ -108,6 +108,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::pick_folder,
             commands::open_repo,
+            commands::watch_status,
+            commands::restart_watcher,
             commands::recent_repos,
             commands::list_files,
             commands::list_ignored,

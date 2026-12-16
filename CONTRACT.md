@@ -47,6 +47,8 @@ export interface RepoChanged { paths: string[]; gitChanged: boolean; treeChanged
 |---|---|---|
 | `pick_folder` | – | `string \| null` (native folder dialog) |
 | `open_repo` | `{ path }` | `RepoInfo` (also records recent, starts watcher) |
+| `watch_status` | — | `string \| null`: why live updates (watcher) are paused for this window; null = running |
+| `restart_watcher` | — | `void`; Err(reason) if it still can't watch |
 | `recent_repos` | – | `RecentRepo[]` (max 10, newest first) |
 | `list_files` | – | `string[]` (tracked + untracked, not ignored) |
 | `read_file` | `{ path }` | `ReadResult` |
@@ -70,6 +72,7 @@ Each window has its own repo. Rust keeps one open repo per window label, and eve
 ## Events (Rust → UI)
 
 - `repo-changed` with `RepoChanged`: debounced (~150 ms) file-watcher batch.
+- `watch-paused` with `string` (reason): the watcher reported an error after starting; UI shows "Live updates paused · Retry".
 - `menu` with a string id from the native menu: `open-folder` ⌘O · `quick-open` ⌘P · `view-explorer` ⌘⇧E · `view-search` ⌘⇧F · `view-scm` ⌃⇧G · `toggle-sidebar` ⌘B · `close-tab` ⌘W · `prev-tab` ⌘⇧[ · `next-tab` ⌘⇧] · `next-change` F7 · `prev-change` ⇧F7 · `toggle-diff-mode` (no shortcut) · `open-terminal` ⌃` · `md-preview` ⌘⇧V · `md-preview-side` (no menu accelerator; the ⌘K V chord is handled in the webview).
 
 The native menu also includes the standard App menu (About, Hide, Quit) and the Edit menu (Copy, Select All, …). Without the Edit menu, ⌘C doesn't work in a macOS webview. ⌘F, ⌃G, ⌘↵ and ⌘K V are handled inside the UI, not the menu. The Edit menu must not define ⌘⇧V (Paste and Match Style).
@@ -167,7 +170,7 @@ export interface BlameResult { commits: BlameCommit[]; lines: number[] } // line
 |---|---|---|---|
 | `blame_file` | `{ path, content }` | `BlameResult` | `git blame --porcelain --contents - -- <path>` with `content` (the editor's text) on stdin, so lines match the screen, including unsaved/uncommitted edits. `\n` is turned back into `\r\n` when the file on disk is CRLF. Full messages from one `git log --no-walk --stdin`. Not in HEAD (untracked, new, renamed, or no commits yet) → every line uncommitted. Cached per (repo, path, HEAD, content hash), 16 entries. Content over 4 MB is refused. Called quietly (no toast). |
 
-- **Menu id:** `toggle-inline-blame` (View › Inline Blame). Setting in `localStorage` `glance.inlineBlame` (`'0'` = off; on by default).
+- **Menu id:** `toggle-inline-blame` (View › Line History; shown as "Inline Blame" before the 16 Dec rename). Setting in `localStorage` `glance.inlineBlame` (`'0'` = off; on by default).
 - UI: `src/editor/blame.ts`. File tabs in git repos only (not diffs, not plain folders). Re-blames ~0.7 s after edits or live reloads settle, and when `status().head` changes.
 
 ## M15 additions: Git stash

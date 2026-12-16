@@ -18,13 +18,31 @@ pub fn watch<F>(root: &Path, on_change: F) -> Result<WatchHandle, String>
 where
     F: Fn(RepoChanged) + Send + 'static,
 {
+    watch_with_errors(root, on_change, |_| {})
+}
+
+/// Like [`watch`], and `on_error` hears when the OS watcher reports a problem after it started
+/// (for example macOS dropped events), so the UI can say live updates paused.
+pub fn watch_with_errors<F, E>(root: &Path, on_change: F, on_error: E) -> Result<WatchHandle, String>
+where
+    F: Fn(RepoChanged) + Send + 'static,
+    E: Fn(String) + Send + 'static,
+{
     let root: PathBuf = root.canonicalize().map_err(|e| e.to_string())?;
     let r2 = root.clone();
     // NoCache: the default macOS FileIdMap walks the whole tree up front (following
     // symlinks, into node_modules/target) and re-walks on every directory create —
     // unbounded CPU/memory on big repos, or the whole disk via a symlink to `/`.
     let handler = move |res: DebounceEventResult| {
-        let Ok(events) = res else { return };
+        let events = match res {
+            Ok(events) => events,
+            Err(errs) => {
+                if let Some(e) = errs.first() {
+                    on_error(e.to_string());
+                }
+                return;
+            }
+        };
         let mut ev = RepoChanged::default();
         let mut paths = BTreeSet::new();
         for e in events {

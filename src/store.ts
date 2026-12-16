@@ -165,6 +165,8 @@ interface State {
   lineStats: Record<string, LineStat>;
   /** When the watcher last saw each worktree path change (ms). Session-only. */
   changedAt: Record<string, number>;
+  /** Why live updates (file watcher) are paused, or null while they run. Only this shows in the UI. */
+  watchPaused: string | null;
 
   // actions
   toast(message: string, kind?: Toast['kind'], action?: ToastAction): void;
@@ -206,6 +208,7 @@ interface State {
   pull(): Promise<void>;
   push(): Promise<void>;
   markChanged(paths: string[]): void;
+  retryWatch(): Promise<void>;
   initGit(): Promise<void>;
   switchBranch(name: string): Promise<void>;
 
@@ -364,6 +367,7 @@ export const useStore = create<State>()((set, get) => {
     extraDirs: [],
     lineStats: {},
     changedAt: {},
+    watchPaused: null,
 
     toast(message, kind = 'error', action) {
       const id = toastSeq++;
@@ -400,10 +404,22 @@ export const useStore = create<State>()((set, get) => {
         set({
           conflicts: {}, explorerSel: null, explorerEdit: null, extraDirs: [],
           repo, files: [], ignored: NO_IGNORED, lazyDirs: {}, status: null, tabs: [], activeId: null, expanded: {},
-          cursor: null, commitMessage: '', mergeCounts: {}, overlay: null, lineStats: {}, changedAt: {},
+          cursor: null, commitMessage: '', mergeCounts: {}, overlay: null, lineStats: {}, changedAt: {}, watchPaused: null,
           search: { ...get().search, result: null, collapsed: {} },
         });
         await Promise.all([get().refreshFiles(), get().refreshStatus()]);
+        const paused = await api.watchStatus().catch(() => null);
+        if (get().repo?.root === repo.root) set({ watchPaused: paused });
+      } catch { /* toasted */ }
+    },
+    async retryWatch() {
+      try {
+        await api.restartWatcher();
+        set({ watchPaused: null });
+        // Catch up on anything that changed while paused.
+        await Promise.all([get().refreshFiles(), get().refreshStatus()]);
+        get().reloadTabs(get().tabs.map((t) => t.path), true);
+        get().toast('Live updates are back on', 'info');
       } catch { /* toasted */ }
     },
     async refreshStatus() {

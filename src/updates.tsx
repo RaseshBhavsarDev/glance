@@ -39,10 +39,13 @@ async function checkForUpdate(): Promise<UpdateInfo | null> {
   if (!inTauri) {
     // Browser preview: pretend an update exists only when asked to (?update), for screenshots.
     if (!new URLSearchParams(location.search).has('update')) return null;
+    // Use the newest real release notes so long notes can be checked in a browser (Safari = WebKit).
+    const files = import.meta.glob('../release-notes/*.md', { query: '?raw', import: 'default' });
+    const newest = Object.keys(files).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).pop();
     return {
-      version: '0.3.0',
+      version: newest?.match(/([\d.]+)\.md$/)?.[1] ?? '0.3.0',
       currentVersion: __APP_VERSION__,
-      notes: '- New: Hunk staging. Stage single hunks right from the diff view\n- Faster status refresh in large repos\n- Fixed: renamed files losing their **+/−** counts\n- `⌘K S` stages the current file\n- Smaller download\n\nThanks for testing Glance.',
+      notes: newest ? ((await files[newest]()) as string) : '- New: Hunk staging. Stage single hunks right from the diff view',
       date: new Date().toISOString(),
       install: async () => {},
     };

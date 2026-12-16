@@ -133,6 +133,10 @@ export interface DirListing { dirs: string[]; files: string[] }
 export const api = {
   pickFolder: () => call<string | null>('pick_folder'),
   openRepo: (path: string) => call<RepoInfo>('open_repo', { path }),
+  /** Why live updates (the file watcher) are paused for this window, or null when running. Quiet. */
+  watchStatus: () => invoke<string | null>('watch_status'),
+  /** Start the file watcher again; rejects (toasted) with the reason if it still can't. */
+  restartWatcher: () => call<void>('restart_watcher'),
   recentRepos: () => call<RecentRepo[]>('recent_repos'),
   listFiles: () => call<string[]>('list_files'),
   /** Git-ignored files and wholly ignored folders (Files tree shows them dimmed). */
@@ -234,6 +238,11 @@ export function onQuitRequested(fn: () => void): Promise<UnlistenFn> {
 export interface TerminalExit { id: number; code: number | null }
 export function onTerminalExit(fn: (e: TerminalExit) => void): Promise<UnlistenFn> {
   return listenHere<TerminalExit>('terminal-exit', (ev) => fn(ev.payload));
+}
+
+/** The file watcher stopped (payload: reason). The UI shows "Live updates paused". */
+export function onWatchPaused(fn: (reason: string) => void): Promise<UnlistenFn> {
+  return listenHere<string>('watch-paused', (ev) => fn(ev.payload));
 }
 
 export function onRepoChanged(fn: (e: RepoChanged) => void): Promise<UnlistenFn> {

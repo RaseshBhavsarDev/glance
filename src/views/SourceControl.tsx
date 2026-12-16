@@ -248,14 +248,20 @@ function OpBox() {
 
 function LiveLine({ changes, now }: { changes: Change[]; now: number }) {
   const changedAt = useStore((s) => s.changedAt);
+  const watchPaused = useStore((s) => s.watchPaused);
   const live = new Set(changes.filter((c) => isLive(changedAt[c.path], now)).map((c) => c.path)).size;
+  if (watchPaused) {
+    return (
+      <button className="live-line paused" title={`${watchPaused}. Click to try again.`} onClick={() => void useStore.getState().retryWatch()}>
+        <span className="paused-dot" /><span>Live updates paused · Retry</span>
+      </button>
+    );
+  }
   return live > 0 ? (
     <div className="live-line on" role="status">
       <span className="live-dot pulse" /><span>Live · {live} changed in the last minute</span>
     </div>
-  ) : (
-    <div className="live-line"><span className="watch-dot" /><span>Watching for changes</span></div>
-  );
+  ) : null;
 }
 
 function NoGit() {

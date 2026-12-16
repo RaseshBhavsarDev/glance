@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/img/icon.png" width="96" alt="Glance icon"></p>
 <h1 align="center">Glance</h1>
-<p align="center"><b>Lightweight Mac app to review AI-written code and commit it.</b><br>Browse the codebase, read every change as a clear diff, stage and commit. Cursor's layout and shortcuts, without the weight or another AI in the way.</p>
+<p align="center"><b>The 6 MB code editor for Mac, with Git built in.</b><br>Write code, read every change before you commit, and push it. Everything a full editor gives you for the job, at a fraction of the weight. Free and open source.</p>
 
 <p align="center">
   <a href="https://github.com/RaseshBhavsarDev/glance/releases/latest"><img src="https://img.shields.io/github/v/release/RaseshBhavsarDev/glance?label=release" alt="Latest release"></a>
@@ -19,15 +19,17 @@
 ![Glance showing changed files as cards next to a side-by-side diff](docs/img/dark.png)
 
 ## Why
-AI tools now write most of the code; the job left is reading what changed, deciding if it's right, and committing it. Full editors are heavy and full of AI features, and git clients don't let you browse the whole codebase next to the diff. Glance does three things: **browse the code, review the changes, commit them.**
+Full editors are heavy, and Git clients don't let you work in the whole codebase next to the diff. Glance is both in one light app: a 6 MB download that uses about 90 MB of memory at launch, with no bundled browser engine. It does three things well: **write code, review every change, commit it.**
+
+Full guide: [raseshbhavsardev.github.io/glance/guide](https://raseshbhavsardev.github.io/glance/guide/)
 
 ## Features
 - **Changes as cards**: status, +/− counts, a change bar and "changed 20s ago" for every file, with a pinned commit box (`⌘↵`)
 - **Diffs** side by side or inline, `F7` / `⇧F7` between changes; renames, deletions and binary files handled
-- **Inline blame**: who last changed the line you're on and when, shown after the line, with the full commit on hover. Uncommitted lines say so. Toggle with View › Inline Blame
+- **Line history**: who last changed the line you're on and when, shown after the line, with the full commit on hover. Uncommitted lines say so. Toggle with View › Line History
 - **Stash**, the same as in VS Code: set changes aside from the Changes ⋯ menu (Stash, Include Untracked, Stash Staged), or right-click a file › Stash File… to set aside just that one. Apply, pop, view or drop a stash from a list showing its message, branch and age
 - **Stage, unstage, discard** per file or all at once; discards always confirm and untracked files go to the Trash
-- **Live refresh**: edits from Claude, Cursor or a terminal show up on their own
+- **Live refresh**: edits from any tool or the terminal show up on their own
 - **Merge conflicts**, the same as in VS Code: Accept Current, Incoming or Both, or Compare, above each conflict. Conflicted files get their own Merge Changes group, and a Merging box with Abort; Commit Merge (or Continue Rebase) finishes it
 - **Go to Definition**: hold `⌘` over a name and click (or press `F12`) to jump to where it's defined, in the same file or another one. Follows imports, offers a short list when there are several candidates, and `⌃-` / `⌃⇧-` (or the ← → arrows) take you back and forward. Search-based: no language server, nothing to install
 - **Change river**: a thin strip beside the file and diff views marks every change since the last commit (green added, blue changed, red removed, orange conflict). Click a mark to jump there, drag to scroll, hover for `+3 −1 · lines 35–37`
@@ -46,7 +48,15 @@ AI tools now write most of the code; the job left is reading what changed, decid
 | ![Light mode](docs/img/light.png) |
 
 ## Install
-Download the `.dmg` from [Releases](../../releases), open it and drag Glance to Applications. The app isn't notarized by Apple, so the first time right-click it and choose **Open** (or **System Settings › Privacy & Security › Open Anyway**).
+Download the `.dmg` from [Releases](../../releases), open it and drag Glance to Applications.
+
+Glance is free and not notarized by Apple, so macOS asks you to confirm the first time (it may say the app "can't be opened"). Run this once in Terminal, then open Glance as usual:
+
+```
+xattr -dr com.apple.quarantine /Applications/Glance.app
+```
+
+It only removes the "downloaded from the internet" flag from Glance. Updates installed from inside the app don't need it again.
 
 **Requirements:** macOS 11 Big Sur or later, on a Mac with Apple Silicon (M1 or newer). That covers every Apple Silicon Mac, since they all shipped with macOS 11 or later. Intel Macs aren't supported yet.
 

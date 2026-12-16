@@ -53,7 +53,7 @@ export function handleMenu(id: MenuId) {
     case 'toggle-read-only': s.toggleReadOnly(); break;
     case 'toggle-inline-blame':
       s.toggleInlineBlame();
-      s.toast(`Inline Blame ${useStore.getState().inlineBlame ? 'on' : 'off'}`, 'info');
+      s.toast(`Line history ${useStore.getState().inlineBlame ? 'on' : 'off'}`, 'info');
       break;
     case 'undo': runHistory('undo'); break;
     case 'redo': runHistory('redo'); break;

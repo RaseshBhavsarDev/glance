@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useStore } from './store';
-import { onMenu, onRepoChanged } from './ipc';
+import { onMenu, onRepoChanged, onWatchPaused } from './ipc';
 import { installKeybindings } from './keybindings';
 import { installEditing } from './editing';
 import { ActivityBar } from './layout/ActivityBar';
@@ -47,6 +47,15 @@ export function App() {
       if (e.treeChanged) void s.refreshFiles();
       s.reloadTabs(e.paths, e.gitChanged);
     }).then((u) => { if (disposed) u(); else un = u; }).catch(() => {});
+    return () => { disposed = true; un?.(); };
+  }, []);
+
+  useEffect(() => {
+    if (!('__TAURI_INTERNALS__' in window)) return;
+    let un: (() => void) | null = null;
+    let disposed = false;
+    onWatchPaused((reason) => useStore.setState({ watchPaused: reason || 'The file watcher stopped.' }))
+      .then((u) => { if (disposed) u(); else un = u; }).catch(() => {});
     return () => { disposed = true; un?.(); };
   }, []);
 
