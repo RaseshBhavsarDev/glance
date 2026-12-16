@@ -3,7 +3,20 @@
 import { useState } from 'react';
 import { useStore } from '../store';
 import { ContextMenu } from '../overlays/ContextMenu';
-import { IconArrowDown, IconArrowUp, IconBranch, IconSearch, IconSync } from '../icons';
+import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp, IconBranch, IconSearch, IconSync } from '../icons';
+import { goBack, goForward, useNav } from '../nav';
+
+/** M20: Back / Forward through Go to Definition jumps. */
+function NavArrows() {
+  const canBack = useNav((s) => s.back.length > 0);
+  const canFwd = useNav((s) => s.forward.length > 0);
+  return (
+    <span className="tb-nav">
+      <button className="tb-navbtn" disabled={!canBack} onClick={goBack} title="Go Back (⌃-)" aria-label="Go Back"><IconArrowLeft /></button>
+      <button className="tb-navbtn" disabled={!canFwd} onClick={goForward} title="Go Forward (⌃⇧-)" aria-label="Go Forward"><IconArrowRight /></button>
+    </span>
+  );
+}
 
 export function TitleBar() {
   const repo = useStore((s) => s.repo);
@@ -18,6 +31,7 @@ export function TitleBar() {
     return (
       <header className="titlebar" data-tauri-drag-region>
         <div className="tb-left" data-tauri-drag-region>
+          <NavArrows />
           <span className="tb-repo" title={repo.root}>{repo.name}</span>
           <span className="tb-chip" title="Files, search and editing work. Git features are off until you initialize a repository.">folder · no git</span>
         </div>
@@ -43,6 +57,7 @@ export function TitleBar() {
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="tb-left" data-tauri-drag-region>
+        <NavArrows />
         <span className="tb-repo" title={repo.root}>{repo.name}</span>
         <span className="tb-sep" data-tauri-drag-region>/</span>
         <button

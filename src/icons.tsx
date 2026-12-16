@@ -86,6 +86,8 @@ export const IconChevronDown = () => <Svg><path d="M3.5 6 8 10.5 12.5 6" /></Svg
 export const IconClose = () => <Svg><path d="M4 4l8 8M12 4l-8 8" /></Svg>;
 export const IconArrowUp = () => <Svg><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></Svg>;
 export const IconArrowDown = () => <Svg><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></Svg>;
+export const IconArrowLeft = () => <Svg><path d="M13 8H3M7.5 3.5 3 8l4.5 4.5" /></Svg>;
+export const IconArrowRight = () => <Svg><path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5" /></Svg>;
 export const IconSplit = () => (
   <Svg>
     <rect x="2" y="2.5" width="12" height="11" rx="0.5" />

@@ -74,6 +74,8 @@
   --git-deleted: #ff7a85;
   --git-renamed: #5fd39a;
   --git-conflict: #ff7a85;
+  --river-mod: #4c8dff;
+  --river-conf: #e3a64a;
   --add: #5fd39a;
   --del: #ff7a85;
   --danger-fg: #0b0d12;
@@ -159,6 +161,8 @@
     --git-deleted: #d6364a;
     --git-renamed: #1f9d5c;
     --git-conflict: #d6364a;
+    --river-mod: #2563eb;
+    --river-conf: #c47f17;
     --add: #1f9d5c;
     --del: #d6364a;
     --danger-fg: #ffffff;
@@ -653,6 +657,9 @@ kbd { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; p
 .vh-sub + .vh-actions, .vh-title + .vh-actions { margin-left: auto; }
 .pane-header { height: 26px; margin: 0 8px; padding-left: 2px; border-radius: 7px; text-transform: none; font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--fg-dim); }
 .pane-header:hover { background: var(--list-hover); }
+/* Files and Search have no title row: their first line sits just under the title bar. */
+.pane-header.view-first { margin-top: 10px; margin-bottom: 2px; flex: none; }
+.search-box.view-first { padding-top: 12px; }
 
 /* rows (Explorer, Search results, tree view of Changes) */
 .row { height: 26px; border-radius: 7px; margin: 0 8px; font-size: 12.5px; }
@@ -1183,3 +1190,72 @@ b.hl { color: var(--hl); }
 .a-b12 { background: var(--a12); } .a-b13 { background: var(--a13); } .a-b14 { background: var(--a14); } .a-b15 { background: var(--a15); }
 .a-finv { color: var(--editor-bg); } .a-binv { background: var(--fg); }
 .a-bold { font-weight: 700; } .a-dim { opacity: 0.65; } .a-it { font-style: italic; } .a-ul { text-decoration: underline; }
+
+/* ---------- M20 Go to Definition ---------- */
+.tb-nav { display: inline-flex; gap: 2px; margin-right: 2px; }
+.tb-navbtn {
+  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px;
+  color: var(--fg-dim);
+}
+.tb-navbtn:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
+.tb-navbtn:disabled { color: var(--fg-faint); opacity: 0.6; }
+/* Hold ⌘ over a name: it becomes a link. */
+.cm-def-link, .cm-def-link * {
+  color: var(--accent) !important; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px;
+}
+.cm-def-linking .cm-content { cursor: pointer; }
+/* Landing line flashes amber, then fades. */
+.cm-def-flash { animation: def-flash 1.5s var(--ease) forwards; }
+@keyframes def-flash {
+  0%, 35% { background-color: var(--warn-soft); box-shadow: inset 2px 0 0 var(--git-modified); }
+  100% { background-color: transparent; box-shadow: inset 2px 0 0 transparent; }
+}
+.def-pick {
+  position: fixed; z-index: 150; width: min(560px, calc(100vw - 16px)); background: var(--widget-bg);
+  border: 1px solid var(--widget-border); border-radius: var(--r-m); box-shadow: 0 14px 40px var(--widget-shadow);
+  overflow: hidden; font-size: 12.5px; animation: toast-in 120ms var(--ease);
+}
+.dp-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--card-border); color: var(--fg-dim); }
+.dp-head b { color: var(--fg-strong); font: 600 12.5px var(--code-font); }
+.dp-esc { margin-left: auto; color: var(--fg-faint); font-size: 11.5px; }
+.dp-list { max-height: 300px; overflow: auto; }
+.dp-item {
+  display: grid; grid-template-columns: 18px 1fr auto; gap: 2px 8px; align-items: center; padding: 6px 12px; cursor: pointer;
+}
+.dp-item.sel { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.dp-icon { display: inline-flex; }
+.dp-file { color: var(--fg-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-dir { color: var(--fg-faint); font-size: 11.5px; margin-left: 4px; }
+.dp-line { color: var(--fg-dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.dp-text { grid-column: 2 / 4; font: 12px var(--code-font); color: var(--fg); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.dp-foot { display: flex; gap: 14px; padding: 7px 12px; border-top: 1px solid var(--card-border); color: var(--fg-faint); font-size: 11.5px; }
+/* Toast with a button (e.g. "Search for …"). */
+.toast-action {
+  flex: none; align-self: center; height: 24px; padding: 0 10px; border-radius: 6px; background: var(--accent);
+  color: var(--accent-fg); font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.toast-action:hover { background: var(--accent-hover); }
+
+/* M21 change river */
+.cm-river {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 14px; z-index: 5;
+  border-left: 1px solid var(--border); background: var(--sidebar-bg); cursor: pointer;
+}
+.cm-river-view {
+  position: absolute; left: 0; right: 0; pointer-events: none;
+  background: rgba(127,127,140,0.16); border-top: 1px solid rgba(127,127,140,0.25); border-bottom: 1px solid rgba(127,127,140,0.25);
+}
+.cm-river-mark { position: absolute; left: 3px; right: 3px; border-radius: 1.5px; min-height: 3px; transition: left .08s, right .08s; }
+.cm-river-mark.add { background: var(--git-added); }
+.cm-river-mark.mod { background: var(--river-mod); }
+.cm-river-mark.conf { background: var(--river-conf); }
+.cm-river-mark.del { height: 0; min-height: 0; border-top: 3px solid var(--git-deleted); left: 2px; right: 2px; }
+.cm-river-mark:hover { left: 1px; right: 1px; }
+.cm-river-scroller { margin-right: 15px; scrollbar-width: none; }
+.cm-river-scroller::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.cm-river-gutter { width: 3px; }
+.cm-river-gutter .cm-gutterElement { padding: 0 !important; }
+.cm-river-bar { width: 3px; height: 100%; }
+.cm-river-bar.add { background: var(--git-added); }
+.cm-river-bar.mod { background: var(--river-mod); }
+.cm-river-bar.del { height: 0; border-top: 3px solid var(--git-deleted); width: 6px; }

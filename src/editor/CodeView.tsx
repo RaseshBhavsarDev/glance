@@ -10,6 +10,9 @@ import { editTracker } from '../editing';
 import { inlineBlame } from './blame';
 import { mergeConflicts } from './mergeConflicts';
 import { BigFileView } from './BigFileView';
+import { flash, goToDefinition } from './goToDefinition';
+import { fileRiver, setRiverBase } from './changeRiver';
+import { api } from '../ipc';
 
 // Shared by all file views (a Compartment is only a key), so stored states can be re-mounted.
 const comps = makeCompartments();
@@ -81,6 +84,8 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
           c.lang.of([]),
           blameComp.of([]),
           mergeConflicts(),
+          goToDefinition(tab.path),
+          fileRiver(),
           cursorTracker,
           editTracker,
           focusTracker,
@@ -157,7 +162,20 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
     requestAnimationFrame(() => { view.scrollDOM.scrollTop = top; view.scrollDOM.scrollLeft = left; });
   }, [tab.version, text]);
 
-  // Reveal a line (from Search / QuickOpen).
+  // M21 change river: compare with the last commit (git repos only; new files get no river).
+  const git = useStore((s) => !!s.repo?.git);
+  useEffect(() => {
+    if (!git) return;
+    let alive = true;
+    api.headText(tab.path).then((r) => {
+      const view = viewRef.current;
+      if (!alive || !view) return;
+      view.dispatch({ effects: setRiverBase.of(r.kind === 'text' ? textToDoc(r.content) : null) });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [tab.id, tab.version, git, tab.path]);
+
+  // Reveal a line (from Search / QuickOpen), or a name on it (M20 Go to Definition / Back / Forward).
   useEffect(() => {
     const view = viewRef.current;
     const r = tab.reveal;
@@ -165,10 +183,22 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
     lastReveal.current = r.nonce;
     const n = Math.max(1, Math.min(r.line, view.state.doc.lines));
     const line = view.state.doc.line(n);
-    view.dispatch({
-      selection: { anchor: line.from, head: line.to },
-      effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
-    });
+    if (r.col == null) {
+      view.dispatch({
+        selection: { anchor: line.from, head: line.to },
+        effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
+      });
+    } else {
+      const at = Math.min(line.from + r.col - 1, line.to);
+      const end = Math.min(at + (r.len ?? 0), line.to);
+      // Definition sits about a third from the top, like Cursor.
+      const third = Math.round(view.scrollDOM.clientHeight / 3);
+      view.dispatch({
+        selection: { anchor: at, head: end },
+        effects: EditorView.scrollIntoView(at, { y: 'start', yMargin: third }),
+      });
+      if (r.flash) flash(view, line.from);
+    }
     view.focus();
   }, [tab.reveal, tab.version]);
 

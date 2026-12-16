@@ -88,8 +88,7 @@ export function SearchView() {
 
   return (
     <div className="view">
-      <div className="view-head"><div className="vh-row"><span className="vh-title">Search</span></div></div>
-      <div className="search-box">
+      <div className="search-box view-first">
         <div className="input-wrap">
           <input
             ref={input}

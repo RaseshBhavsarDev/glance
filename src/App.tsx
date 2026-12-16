@@ -17,6 +17,8 @@ import { Welcome } from './Welcome';
 import { UpdateBanner, UpdateSheet, useUpdater } from './updates';
 import { About } from './overlays/About';
 import { StashUi } from './overlays/StashUi';
+import { DefinitionPicker } from './overlays/DefinitionPicker';
+import { resetNav } from './nav';
 
 export function App() {
   const repo = useStore((s) => s.repo);
@@ -30,6 +32,7 @@ export function App() {
   const [showAbout, setShowAbout] = useState(() => new URLSearchParams(location.search).has('about'));
 
   useEffect(() => installKeybindings(), []);
+  useEffect(() => resetNav(), [repo?.root]);
   useEffect(() => installEditing(), []);
 
   useEffect(() => {
@@ -85,6 +88,7 @@ export function App() {
       {repo && overlay === 'quickOpen' && <QuickOpen />}
       {repo?.git && overlay === 'branch' && <BranchPicker />}
       {repo?.git && <StashUi />}
+      {repo && <DefinitionPicker />}
       <UpdateSheet u={updater} />
       {showAbout && <About onClose={() => setShowAbout(false)} />}
       <ConfirmDialog />

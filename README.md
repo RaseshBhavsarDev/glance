@@ -29,6 +29,8 @@ AI tools now write most of the code; the job left is reading what changed, decid
 - **Stage, unstage, discard** per file or all at once; discards always confirm and untracked files go to the Trash
 - **Live refresh**: edits from Claude, Cursor or a terminal show up on their own
 - **Merge conflicts**, the same as in VS Code: Accept Current, Incoming or Both, or Compare, above each conflict. Conflicted files get their own Merge Changes group, and a Merging box with Abort; Commit Merge (or Continue Rebase) finishes it
+- **Go to Definition**: hold `⌘` over a name and click (or press `F12`) to jump to where it's defined, in the same file or another one. Follows imports, offers a short list when there are several candidates, and `⌃-` / `⌃⇧-` (or the ← → arrows) take you back and forward. Search-based: no language server, nothing to install
+- **Change river**: a thin strip beside the file and diff views marks every change since the last commit (green added, blue changed, red removed, orange conflict). Click a mark to jump there, drag to scroll, hover for `+3 −1 · lines 35–37`
 - **Whole codebase**: file tree, quick open `⌘P`, search across files `⌘⇧F` (uses `git grep`). The file tree follows the file you have open, opening its folders and highlighting it, and shows git-ignored files like `.env` and `node_modules` dimmed
 - **Branches and sync** in the title bar: switch branch, pull (fast-forward only) and push with your own git, SSH keys and credentials
 - **Light editing** for quick fixes, including inside a diff, with conflict checks when the AI edits the same file
@@ -59,6 +61,7 @@ From 0.2.0 on, you only download once: new versions show up inside the app (Glan
 | Next / previous change | `F7` / `⇧F7` | Commit | `⌘↵` |
 | Markdown preview | `⌘⇧V` | Terminal | `` ⌃` `` |
 | Open folder | `⌘O` | New window | `⌘⇧N` |
+| Go to Definition | `⌘`-click / `F12` | Back / Forward | `⌃-` / `⌃⇧-` |
 
 ## Release (maintainer)
 Releases are built, signed and published by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) when a `v*` tag is pushed.

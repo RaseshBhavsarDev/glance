@@ -1,6 +1,17 @@
 // Typed wrappers over Tauri invoke()/listen(). Types copied verbatim from CONTRACT.md.
 import { Channel, invoke } from '@tauri-apps/api/core';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import type { EventCallback, UnlistenFn } from '@tauri-apps/api/event';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+
+/**
+ * Listen for events sent to THIS window only. The global `listen()` from
+ * `@tauri-apps/api/event` targets "Any", and Tauri 2 delivers every event to "Any"
+ * listeners whatever window Rust aimed it at (`emit_to(label, …)`), so shortcuts,
+ * close prompts and repo refreshes leaked into every open window.
+ */
+function listenHere<T>(event: string, fn: EventCallback<T>): Promise<UnlistenFn> {
+  return getCurrentWebviewWindow().listen<T>(event, fn);
+}
 
 // ---- Contract types (verbatim) ----
 /** `git: false` = plain folder (M12): files, search, editing; no git features. */
@@ -72,6 +83,9 @@ export interface BigSearchBatch {
 
 export interface RepoChanged { paths: string[]; gitChanged: boolean; treeChanged: boolean }
 
+/** M20 Go to Definition: one place that looks like it defines the name (best first). */
+export interface DefHit { path: string; line: number; col: number; text: string; score: number }
+
 export type MenuId =
   | 'open-folder' | 'quick-open' | 'view-explorer' | 'view-search' | 'view-scm'
   | 'toggle-sidebar' | 'close-tab' | 'prev-tab' | 'next-tab'
@@ -82,6 +96,8 @@ export type MenuId =
   // M14
   | 'toggle-inline-blame'
   | 'undo' | 'redo'
+  // M20
+  | 'go-to-definition' | 'go-back' | 'go-forward'
   // M11
   | 'toggle-terminal' | 'new-terminal'
   // M9
@@ -138,6 +154,9 @@ export const api = {
   status: () => call<Status>('status'),
   diffSides: (path: string, staged: boolean, origPath: string | null) =>
     call<DiffSides>('diff_sides', { path, staged, origPath }),
+  /** M21 change river: the file at the last commit (quiet; Missing for new / untracked files). */
+  headText: (path: string) =>
+    invoke<DiffSides>('diff_sides', { path, staged: true, origPath: null }).then((d) => d.original),
   /** Quiet (no toast): decoration only. */
   lineStats: () => invoke<LineStat[]>('line_stats'),
   /** M14. Quiet (no toast): decoration only. Blames `content` (the editor's text) for `path`. */
@@ -163,6 +182,9 @@ export const api = {
   pull: () => call<string>('pull'),
   push: () => call<string>('push'),
   search: (query: string, opts: SearchOpts) => call<SearchResult>('search', { query, opts }),
+  /** M20: `from` = current file, `prefer` = files it imports the name from, `nearby` = every file it imports. */
+  findDefinitions: (name: string, from: string | null, prefer: string[], nearby: string[]) =>
+    call<DefHit[]>('find_definitions', { name, from, prefer, nearby }),
   openInTerminal: () => call<void>('open_in_terminal'),
   openInEditor: (path: string, line: number | null) => call<void>('open_in_editor', { path, line }),
   /** Quiet (no toast): the Markdown preview shows a broken-image placeholder instead. */
@@ -203,30 +225,30 @@ export const api = {
 export const isConflict = (e: unknown) => errText(e).startsWith('CONFLICT:');
 
 export function onCloseRequested(fn: () => void): Promise<UnlistenFn> {
-  return listen('close-requested', () => fn());
+  return listenHere('close-requested', () => fn());
 }
 export function onQuitRequested(fn: () => void): Promise<UnlistenFn> {
-  return listen('quit-requested', () => fn());
+  return listenHere('quit-requested', () => fn());
 }
 
 export interface TerminalExit { id: number; code: number | null }
 export function onTerminalExit(fn: (e: TerminalExit) => void): Promise<UnlistenFn> {
-  return listen<TerminalExit>('terminal-exit', (ev) => fn(ev.payload));
+  return listenHere<TerminalExit>('terminal-exit', (ev) => fn(ev.payload));
 }
 
 export function onRepoChanged(fn: (e: RepoChanged) => void): Promise<UnlistenFn> {
-  return listen<RepoChanged>('repo-changed', (ev) => fn(ev.payload));
+  return listenHere<RepoChanged>('repo-changed', (ev) => fn(ev.payload));
 }
 
 export function onBigProgress(fn: (e: BigProgress) => void): Promise<UnlistenFn> {
-  return listen<BigProgress>('bigfile-progress', (ev) => fn(ev.payload));
+  return listenHere<BigProgress>('bigfile-progress', (ev) => fn(ev.payload));
 }
 export function onBigSearch(fn: (e: BigSearchBatch) => void): Promise<UnlistenFn> {
-  return listen<BigSearchBatch>('bigfile-search', (ev) => fn(ev.payload));
+  return listenHere<BigSearchBatch>('bigfile-search', (ev) => fn(ev.payload));
 }
 
 export function onMenu(fn: (id: MenuId) => void): Promise<UnlistenFn> {
-  return listen<string>('menu', (ev) => fn(ev.payload as MenuId));
+  return listenHere<string>('menu', (ev) => fn(ev.payload as MenuId));
 }
 
 export const ignore = () => {};

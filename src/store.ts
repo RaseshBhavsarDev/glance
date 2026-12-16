@@ -29,7 +29,8 @@ export interface Tab {
   scrollTop: number;
   scrollLeft: number;
   selection: { anchor: number; head: number } | null;
-  reveal: { line: number; nonce: number } | null;
+  /** Scroll to a line. M20: `col`/`len` select the name there, `flash` highlights the line briefly. */
+  reveal: { line: number; col?: number; len?: number; flash?: boolean; nonce: number } | null;
   mdMode?: MdMode;              // Markdown tabs only (M8); undefined = 'source'
   dirty: boolean;               // M10: the tab's buffer has unsaved changes (never evicted while true)
   stash?: StashEntry;           // M15 stash tabs: which stash (path is `stash:<sha>`)
@@ -74,7 +75,8 @@ export const tabLoaders: Partial<Record<string, TabLoader>> = {
 const defaultLoader: TabLoader = async (t) => ({ content: await api.readFile(t.path) });
 export const evictedFields: Partial<Tab> = { content: null, diff: null, stashFiles: null, error: null, loaded: false, stale: false };
 
-export interface Toast { id: number; message: string; kind: 'error' | 'info' | 'success' }
+export interface ToastAction { label: string; run: () => void }
+export interface Toast { id: number; message: string; kind: 'error' | 'info' | 'success'; action?: ToastAction }
 
 export interface DialogButton { id: string; label: string; primary?: boolean; danger?: boolean }
 export interface Dialog {
@@ -165,7 +167,7 @@ interface State {
   changedAt: Record<string, number>;
 
   // actions
-  toast(message: string, kind?: Toast['kind']): void;
+  toast(message: string, kind?: Toast['kind'], action?: ToastAction): void;
   dismissToast(id: number): void;
   ask(d: Omit<Dialog, 'resolve'>): Promise<string | null>;
 
@@ -175,7 +177,7 @@ interface State {
   refreshStatus(): Promise<void>;
   refreshFiles(): Promise<void>;
 
-  openFile(path: string, opts?: { preview?: boolean; line?: number }): void;
+  openFile(path: string, opts?: { preview?: boolean; line?: number; col?: number; len?: number; flash?: boolean }): void;
   openDiff(change: Change, staged: boolean, preview?: boolean): void;
   /** M15: View Stash (read-only tab with every file of the stash). */
   openStash(entry: StashEntry): void;
@@ -363,9 +365,9 @@ export const useStore = create<State>()((set, get) => {
     lineStats: {},
     changedAt: {},
 
-    toast(message, kind = 'error') {
+    toast(message, kind = 'error', action) {
       const id = toastSeq++;
-      set({ toasts: [...get().toasts, { id, message, kind }].slice(-4) });
+      set({ toasts: [...get().toasts, { id, message, kind, action }].slice(-4) });
       setTimeout(() => get().dismissToast(id), 6000);
     },
     dismissToast(id) { set({ toasts: get().toasts.filter((t) => t.id !== id) }); },
@@ -462,7 +464,7 @@ export const useStore = create<State>()((set, get) => {
       const tab = newTab('file', path, false, null, preview);
       placeTab(tab); // activates and loads if needed
       if (opts.line != null) {
-        patchTab(tab.id, { reveal: { line: opts.line, nonce: revealSeq++ } });
+        patchTab(tab.id, { reveal: { line: opts.line, col: opts.col, len: opts.len, flash: opts.flash, nonce: revealSeq++ } });
       }
     },
     openDiff(change, staged, preview = true) {

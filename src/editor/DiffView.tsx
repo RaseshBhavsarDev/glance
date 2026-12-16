@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { ChangeSet, EditorState, Transaction, type Extension, type Text } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import {
-  MergeView, unifiedMergeView, goToNextChunk, goToPreviousChunk, getOriginalDoc, originalDocChangeEffect,
+  MergeView, unifiedMergeView, goToNextChunk, goToPreviousChunk, getOriginalDoc, originalDocChangeEffect, getChunks,
 } from '@codemirror/merge';
 import { useStore, type DiffMode, type Tab } from '../store';
 import type { DiffSides, ReadResult } from '../ipc';
@@ -12,6 +12,8 @@ import { activeEditor, getBuf, isBufDirty, syncBuf, viewPaths } from './buffers'
 import { editTracker } from '../editing';
 import { EditorMessage, formatSize } from './Message';
 import { diffNav, runDiffNav } from '../keybindings';
+import { goToDefinition } from './goToDefinition';
+import { changeRiver, marksFromChunks } from './changeRiver';
 
 function textOf(r: ReadResult): string | null {
   if (r.kind === 'text') return r.content;
@@ -108,19 +110,27 @@ function Merge({ tab, diff, a, b, mode }: { tab: Tab; diff: DiffSides; a: string
 
     languageFor(tab.path).then((lang) => {
       if (!alive) return;
-      const base: Extension[] = [readOnlyViewer({ activeLine: false }), themeFor(dark), chunkKeys, lang ?? []];
+      const defA = goToDefinition(tab.origPath ?? tab.path), defB = goToDefinition(tab.path);
+      const base: Extension[] = [readOnlyViewer({ activeLine: false }), themeFor(dark), chunkKeys, lang ?? [], defA];
       const bExt: Extension[] = bufferBacked
         ? [viewer({ activeLine: false }), editingSupport(), editable ? [] : readOnlyFacets(), themeFor(dark),
-          chunkKeys, lang ?? [], editTracker, focusTracker]
-        : base;
+          chunkKeys, lang ?? [], editTracker, focusTracker, defB]
+        : [...base.slice(0, -1), defB];
       if (mode === 'split') {
+        // M21 change river on the right side; the split view scrolls its outer element.
+        const split: { mv: MergeView | null } = { mv: null };
+        const river = changeRiver((v) => {
+          const r = getChunks(v.state);
+          return r && split.mv ? marksFromChunks(r.chunks, split.mv.a.state.doc, v.state.doc) : [];
+        }, { mount: () => (split.mv ? { host: parent, scroller: split.mv.dom } : null) });
         const mv = new MergeView({
           parent,
           a: { doc: a, extensions: base },
-          b: { doc: bDoc, extensions: bExt },
+          b: { doc: bDoc, extensions: [bExt, river] },
           highlightChanges: true,
           gutter: true,
         });
+        split.mv = mv;
         scroller = mv.dom;
         views.current = { a: mv.a, b: mv.b, unified: false, version: tab.version };
         if (bufferBacked) { viewPaths.set(mv.b, tab.path); activeEditor.view = mv.b; }
@@ -133,7 +143,11 @@ function Merge({ tab, diff, a, b, mode }: { tab: Tab; diff: DiffSides; a: string
           parent,
           state: EditorState.create({
             doc: bDoc,
-            extensions: [bExt, unifiedMergeView({ original: a, mergeControls: false, highlightChanges: true, gutter: true })],
+            extensions: [bExt, unifiedMergeView({ original: a, mergeControls: false, highlightChanges: true, gutter: true }),
+              changeRiver((v) => {
+                const r = getChunks(v.state);
+                return r ? marksFromChunks(r.chunks, getOriginalDoc(v.state), v.state.doc) : [];
+              })],
           }),
         });
         scroller = view.scrollDOM;

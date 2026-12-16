@@ -141,6 +141,7 @@ pub fn run() {
             commands::pull,
             commands::push,
             commands::search,
+            commands::find_definitions,
             commands::open_in_editor,
             commands::open_in_terminal,
             commands::read_image,

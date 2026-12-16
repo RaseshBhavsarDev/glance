@@ -185,6 +185,22 @@ pub struct SearchResult {
     pub truncated: bool,
 }
 
+/// Go to Definition (M20): one place that looks like it defines the name. Best first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DefHit {
+    /// repo-relative, `/`-separated
+    pub path: String,
+    /// 1-based
+    pub line: u32,
+    /// 1-based character column of the name
+    pub col: u32,
+    /// the line, trimmed (≤ 500 chars)
+    pub text: String,
+    /// higher is better; only the order is meaningful
+    pub score: i32,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoChanged {

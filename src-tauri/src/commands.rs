@@ -2,7 +2,7 @@
 use glance_core::git::{blame, branch, diff, numstat, op, ops, remote, stash, status as st};
 use glance_core::watcher::WatchHandle;
 use glance_core::{
-    edit, fs, recent, repo, search as gsearch, BlameResult, Branch, Change, DiffSides, DirListing, Ignored, LineStat, ReadResult, RecentRepo, RepoInfo, SearchOpts,
+    definition, edit, fs, recent, repo, search as gsearch, BlameResult, DefHit, Branch, Change, DiffSides, DirListing, Ignored, LineStat, ReadResult, RecentRepo, RepoInfo, SearchOpts,
     SearchResult, StashEntry, Status,
 };
 use std::path::PathBuf;
@@ -413,6 +413,21 @@ pub async fn push(window: WebviewWindow, state: State<'_, AppState>) -> R<String
 pub async fn search(window: WebviewWindow, state: State<'_, AppState>, query: String, opts: SearchOpts) -> R<SearchResult> {
     let root = state.root(&window)?;
     blocking(move || gsearch::search(&root, &query, opts)).await
+}
+
+/// Go to Definition (M20). Paths are repo-relative: the current file, files it imports the name from,
+/// and every file it imports.
+#[tauri::command]
+pub async fn find_definitions(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    name: String,
+    from: Option<String>,
+    prefer: Vec<String>,
+    nearby: Vec<String>,
+) -> R<Vec<DefHit>> {
+    let root = state.root(&window)?;
+    blocking(move || definition::find_definitions(&root, &name, from.as_deref(), &prefer, &nearby)).await
 }
 
 #[tauri::command]

@@ -6,6 +6,8 @@ import { toggleMdMode } from './editor/markdownMode';
 import { requestCloseTab, runHistory, saveActive, saveAll, toggleAutoSave } from './editing';
 import { newEntry } from './views/explorerOps';
 import { newTerminal, toggleTerminal } from './terminal/termState';
+import { goToDefinitionAtCursor } from './editor/goToDefinition';
+import { goBack, goForward } from './nav';
 
 /** Hooks registered by the currently mounted DiffView. */
 export const diffNav: { next: (() => void) | null; prev: (() => void) | null } = { next: null, prev: null };
@@ -57,6 +59,9 @@ export function handleMenu(id: MenuId) {
     case 'redo': runHistory('redo'); break;
     case 'toggle-terminal': toggleTerminal(); break;
     case 'new-terminal': if (s.repo) newTerminal(); break;
+    case 'go-to-definition': goToDefinitionAtCursor(); break;
+    case 'go-back': goBack(); break;
+    case 'go-forward': goForward(); break;
   }
 }
 
@@ -84,6 +89,8 @@ function fallbackKeys(e: KeyboardEvent) {
   else if (mod && !e.shiftKey && k === 's') id = 'save';
   else if (mod && !e.shiftKey && k === 'n') id = 'new-file';
   else if (e.ctrlKey && e.code === 'Backquote') id = e.shiftKey ? 'new-terminal' : 'toggle-terminal';
+  else if (e.key === 'F12' && !mod) id = 'go-to-definition';
+  else if (e.ctrlKey && !mod && e.code === 'Minus') id = e.shiftKey ? 'go-forward' : 'go-back';
   if (id) { e.preventDefault(); handleMenu(id); }
 }
 
@@ -122,7 +129,14 @@ export function installKeybindings(): () => void {
     }
   };
   window.addEventListener('keydown', chord, true);
+  // Mouse side buttons: Back / Forward (M20).
+  const sideButtons = (e: MouseEvent) => {
+    if (e.button === 3) { e.preventDefault(); goBack(); }
+    else if (e.button === 4) { e.preventDefault(); goForward(); }
+  };
+  window.addEventListener('mouseup', sideButtons);
   return () => {
+    window.removeEventListener('mouseup', sideButtons);
     disposed = true;
     unlisten?.();
     window.removeEventListener('keydown', fallbackKeys);

@@ -1,6 +1,7 @@
 //! Glance core: git, filesystem, search, watcher. No Tauri dependency.
 
 pub mod bigfile;
+pub mod definition;
 pub mod edit;
 pub mod fs;
 pub mod git;

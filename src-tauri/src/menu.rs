@@ -14,6 +14,9 @@ pub const IDS: &[&str] = &[
     "next-tab",
     "next-change",
     "prev-change",
+    "go-to-definition",
+    "go-back",
+    "go-forward",
     "toggle-diff-mode",
     "open-terminal",
     "toggle-terminal",
@@ -102,6 +105,11 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build()?;
 
     let go = SubmenuBuilder::new(app, "Go")
+        .item(&item(app, "go-back", "Back", Some("Ctrl+Minus"))?)
+        .item(&item(app, "go-forward", "Forward", Some("Ctrl+Shift+Minus"))?)
+        .separator()
+        .item(&item(app, "go-to-definition", "Go to Definition", Some("F12"))?)
+        .separator()
         .item(&item(app, "prev-tab", "Previous Tab", Some("CmdOrCtrl+Shift+["))?)
         .item(&item(app, "next-tab", "Next Tab", Some("CmdOrCtrl+Shift+]"))?)
         .separator()

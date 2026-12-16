@@ -245,3 +245,20 @@ export interface BigSearchBatch { id: number; searchId: number; hits: number[]; 
 
 - Ids belong to the window that opened them; other windows get "This file is no longer open".
 - UI: opens at the end with Follow on for `*.log`/`.out`/`.err` and files under a `log/` or `logs/` folder, at the top otherwise. No Editable toggle; header badge "Large file · read-only". Footer shows `Ln a–b of N · size`. ANSI SGR colours are rendered (`src/editor/ansi.ts`); other escape codes are dropped. No line wrapping.
+
+## M20 additions: Go to Definition (added 16 Dec 2026)
+
+```ts
+export interface DefHit { path: string; line: number; col: number; text: string; score: number } // path repo-relative; line, col 1-based
+```
+
+| Command | Args | Returns | Notes |
+|---|---|---|---|
+| `find_definitions` | `{ name, from, prefer, nearby }` | `DefHit[]` | `git grep -F -w` for `name` (same scope as `search`), keeps lines that define it (function/class/method/const/def/fn/func/type/SQL create…), best first, max 20. `from` = current file (ranked first), `prefer` = files the name is imported from (+600), `nearby` = every file `from` imports (+300). Markdown/JSON/text files and comment lines are skipped. |
+
+- Menu ids: `go-to-definition` F12 · `go-back` ⌃- · `go-forward` ⌃⇧- (Go menu).
+- Events are per window: the UI listens with `getCurrentWebviewWindow().listen` (`listenHere` in `ipc.ts`), so an event Rust sends to one window (`emit_to(label, …)`) never reaches another. Never use the global `listen()` from `@tauri-apps/api/event` (its "Any" target receives events aimed at every window).
+
+## M21 additions: Change river (added 16 Dec 2026)
+
+No new Rust command. For the file view, the frontend gets the last commit's text from the existing `diff_sides` with `staged: true` and uses its `original` side (HEAD), then diffs it against the editor text itself. Diff views use the sides they already have. No river for untracked files, non-git folders (`git` false), the large-file viewer or Markdown preview.

@@ -11,6 +11,9 @@ export function Toasts() {
         <div key={t.id} className={`toast ${t.kind}`} role="status">
           <span className="toast-icon" aria-hidden="true">{t.kind === 'error' ? '!' : t.kind === 'success' ? '✓' : 'i'}</span>
           <div className="toast-msg">{t.message}</div>
+          {t.action && (
+            <button className="toast-action" onClick={() => { dismiss(t.id); t.action!.run(); }}>{t.action.label}</button>
+          )}
           <button className="icon-btn" title="Close" onClick={() => dismiss(t.id)}><IconClose /></button>
         </div>
       ))}

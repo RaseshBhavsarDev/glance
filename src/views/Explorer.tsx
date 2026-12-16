@@ -300,10 +300,7 @@ export function Explorer() {
 
   return (
     <div className="view">
-      <div className="view-head">
-        <div className="vh-row"><span className="vh-title">Files</span></div>
-      </div>
-      <div className="pane-header" onClick={() => setOpen(!open)}>
+      <div className="pane-header view-first" onClick={() => setOpen(!open)}>
         <span className={`twistie${open ? " open" : ""}`}><IconChevronRight /></span>
         <span className="pane-title">{repo?.name}</span>
         <div className="pane-actions" onClick={(e) => e.stopPropagation()}>
