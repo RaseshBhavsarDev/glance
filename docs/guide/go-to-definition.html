@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go to Definition without a language server – Glance guide</title>
+<meta name="description" content="Cmd-click a function, class or variable to jump to where it's defined, even in another file. Back and Forward with Ctrl-minus.">
+<link rel="canonical" href="https://raseshbhavsardev.github.io/glance/guide/go-to-definition.html">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="stylesheet" href="../site.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Glance">
+<meta property="og:title" content="Go to Definition without a language server – Glance guide">
+<meta property="og:description" content="Cmd-click a function, class or variable to jump to where it's defined, even in another file. Back and Forward with Ctrl-minus.">
+<meta property="og:url" content="https://raseshbhavsardev.github.io/glance/guide/go-to-definition.html">
+<meta property="og:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Go to Definition", "description": "Cmd-click a function, class or variable to jump to where it's defined, even in another file. Back and Forward with Ctrl-minus.", "url": "https://raseshbhavsardev.github.io/glance/guide/go-to-definition.html", "about": {"@type": "SoftwareApplication", "name": "Glance"}, "author": {"@type": "Person", "name": "Rasesh Bhavsar"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Glance", "item": "https://raseshbhavsardev.github.io/glance/"}, {"@type": "ListItem", "position": 2, "name": "User guide", "item": "https://raseshbhavsardev.github.io/glance/guide/"}, {"@type": "ListItem", "position": 3, "name": "Go to Definition", "item": "https://raseshbhavsardev.github.io/glance/guide/go-to-definition.html"}]}]}</script>
+</head>
+<body>
+<div class="top"><nav>
+  <a class="brand" href="../"><img src="../img/icon.png" alt="">Glance</a>
+  <div class="links"><a href="../#features">Features</a><a href="./" aria-current="page">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance/releases">Release notes</a></div>
+  <span class="sp"></span>
+  <a href="https://github.com/RaseshBhavsarDev/glance" style="color:var(--mut);font-size:14px">GitHub</a>
+  <a class="btn primary sm" href="install.html">Download</a>
+</nav></div>
+<div class="doc">
+<nav class="toc" aria-label="User guide">
+<h4>Get started</h4>
+<a href="install.html">Install Glance</a>
+<a href="open-folder.html">Open a folder</a>
+<h4>Review</h4>
+<a href="review-changes.html">Review what changed</a>
+<a href="diffs.html">Read a diff</a>
+<a href="change-river.html">The Change river</a>
+<a href="line-history.html">Line history (git blame)</a>
+<a href="go-to-definition.html" aria-current="page">Go to Definition</a>
+<h4>Write</h4>
+<a href="editing.html">Write and edit code</a>
+<a href="search.html">Quick open and search</a>
+<a href="terminal-markdown.html">Terminal and Markdown</a>
+<a href="large-files.html">Huge files and logs</a>
+<h4>Commit</h4>
+<a href="commit.html">Stage, commit and discard</a>
+<a href="stash.html">Stash</a>
+<a href="merge-conflicts.html">Resolve merge conflicts</a>
+<a href="branches.html">Branches, pull and push</a>
+<h4>Reference</h4>
+<a href="shortcuts.html">All shortcuts</a>
+<a href="privacy-updates.html">Updates and privacy</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+</nav>
+<article>
+<div class="crumb"><a href="./">User guide</a> › Review</div>
+<h1>Go to Definition</h1>
+<p class="lede">Jump to where a function, method, class or variable is defined, even in another file. Nothing to install.</p>
+
+<h2>Jump</h2>
+<p>Hold <kbd>⌘</kbd> over a name and it underlines like a link. Click it, or put the cursor on it and press <kbd>F12</kbd>. If the definition is in another file, that file opens with the line highlighted.</p>
+<h2>Several matches</h2>
+<p>Glance follows the file's imports, so a method on an imported service opens in the right file. When there are several possible definitions, you get a short list to pick from. When there are none (for example library code), one click searches the project for the name instead.</p>
+<h2>Back and Forward</h2>
+<p>Use the ← → arrows next to the repo name, <kbd>⌃-</kbd> / <kbd>⌃⇧-</kbd>, or your mouse's side buttons.</p>
+<div class="tip"><b>How it works</b> · Glance finds definitions by searching your code, so there's no language server to install or wait for.</div>
+
+<div class="pager"><a href="line-history.html"><small>← Previous</small><b>Line history (git blame)</b></a><a class="next" href="editing.html"><small>Next →</small><b>Write and edit code</b></a></div>
+</article>
+</div>
+<footer class="site"><div class="wrap">
+  <span>Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a></span>
+  <span class="sp"></span>
+  <a href="../">Home</a><a href="./">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance">Glance on GitHub</a>
+</div></footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var t=b.parentNode.querySelector('code').textContent;navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)})})});
+</script>
+</body>
+</html>

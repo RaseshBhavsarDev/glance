@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git stash GUI for Mac – Glance guide</title>
+<meta name="description" content="Set changes aside for a clean working tree and bring them back later: stash all, staged only, or a single file.">
+<link rel="canonical" href="https://raseshbhavsardev.github.io/glance/guide/stash.html">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="stylesheet" href="../site.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Glance">
+<meta property="og:title" content="Git stash GUI for Mac – Glance guide">
+<meta property="og:description" content="Set changes aside for a clean working tree and bring them back later: stash all, staged only, or a single file.">
+<meta property="og:url" content="https://raseshbhavsardev.github.io/glance/guide/stash.html">
+<meta property="og:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Stash changes", "description": "Set changes aside for a clean working tree and bring them back later: stash all, staged only, or a single file.", "url": "https://raseshbhavsardev.github.io/glance/guide/stash.html", "about": {"@type": "SoftwareApplication", "name": "Glance"}, "author": {"@type": "Person", "name": "Rasesh Bhavsar"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Glance", "item": "https://raseshbhavsardev.github.io/glance/"}, {"@type": "ListItem", "position": 2, "name": "User guide", "item": "https://raseshbhavsardev.github.io/glance/guide/"}, {"@type": "ListItem", "position": 3, "name": "Stash", "item": "https://raseshbhavsardev.github.io/glance/guide/stash.html"}]}]}</script>
+</head>
+<body>
+<div class="top"><nav>
+  <a class="brand" href="../"><img src="../img/icon.png" alt="">Glance</a>
+  <div class="links"><a href="../#features">Features</a><a href="./" aria-current="page">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance/releases">Release notes</a></div>
+  <span class="sp"></span>
+  <a href="https://github.com/RaseshBhavsarDev/glance" style="color:var(--mut);font-size:14px">GitHub</a>
+  <a class="btn primary sm" href="install.html">Download</a>
+</nav></div>
+<div class="doc">
+<nav class="toc" aria-label="User guide">
+<h4>Get started</h4>
+<a href="install.html">Install Glance</a>
+<a href="open-folder.html">Open a folder</a>
+<h4>Review</h4>
+<a href="review-changes.html">Review what changed</a>
+<a href="diffs.html">Read a diff</a>
+<a href="change-river.html">The Change river</a>
+<a href="line-history.html">Line history (git blame)</a>
+<a href="go-to-definition.html">Go to Definition</a>
+<h4>Write</h4>
+<a href="editing.html">Write and edit code</a>
+<a href="search.html">Quick open and search</a>
+<a href="terminal-markdown.html">Terminal and Markdown</a>
+<a href="large-files.html">Huge files and logs</a>
+<h4>Commit</h4>
+<a href="commit.html">Stage, commit and discard</a>
+<a href="stash.html" aria-current="page">Stash</a>
+<a href="merge-conflicts.html">Resolve merge conflicts</a>
+<a href="branches.html">Branches, pull and push</a>
+<h4>Reference</h4>
+<a href="shortcuts.html">All shortcuts</a>
+<a href="privacy-updates.html">Updates and privacy</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+</nav>
+<article>
+<div class="crumb"><a href="./">User guide</a> › Commit</div>
+<h1>Stash changes</h1>
+<p class="lede">Set changes aside to get a clean working tree, then bring them back later.</p>
+
+<h2>Stash</h2>
+<p>Open the <b>⋯</b> menu at the top of Changes and choose <b>Stash</b> (changed files), <b>Stash (Include Untracked)</b> (new files too) or <b>Stash Staged</b> (only what you've staged). Add a message if you like.</p>
+<p>To set aside one file, right-click it and choose <b>Stash File…</b>.</p>
+<h2>Bring it back</h2>
+<p><b>Apply</b> brings the changes back. <b>Pop</b> brings them back and removes the stash. The list shows each stash's message, the branch it came from and how long ago it was made.</p>
+<h2>Look before you restore</h2>
+<p><b>View Stash</b> shows every file in a stash. <b>Drop</b> deletes a stash and always asks first.</p>
+
+<div class="pager"><a href="commit.html"><small>← Previous</small><b>Stage, commit and discard</b></a><a class="next" href="merge-conflicts.html"><small>Next →</small><b>Resolve merge conflicts</b></a></div>
+</article>
+</div>
+<footer class="site"><div class="wrap">
+  <span>Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a></span>
+  <span class="sp"></span>
+  <a href="../">Home</a><a href="./">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance">Glance on GitHub</a>
+</div></footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var t=b.parentNode.querySelector('code').textContent;navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)})})});
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glance privacy and updates – no telemetry</title>
+<meta name="description" content="Glance has no account and no telemetry. The only network use is your own pull and push and an optional, signed update check.">
+<link rel="canonical" href="https://raseshbhavsardev.github.io/glance/guide/privacy-updates.html">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="stylesheet" href="../site.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Glance">
+<meta property="og:title" content="Glance privacy and updates – no telemetry">
+<meta property="og:description" content="Glance has no account and no telemetry. The only network use is your own pull and push and an optional, signed update check.">
+<meta property="og:url" content="https://raseshbhavsardev.github.io/glance/guide/privacy-updates.html">
+<meta property="og:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Updates and privacy", "description": "Glance has no account and no telemetry. The only network use is your own pull and push and an optional, signed update check.", "url": "https://raseshbhavsardev.github.io/glance/guide/privacy-updates.html", "about": {"@type": "SoftwareApplication", "name": "Glance"}, "author": {"@type": "Person", "name": "Rasesh Bhavsar"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Glance", "item": "https://raseshbhavsardev.github.io/glance/"}, {"@type": "ListItem", "position": 2, "name": "User guide", "item": "https://raseshbhavsardev.github.io/glance/guide/"}, {"@type": "ListItem", "position": 3, "name": "Updates and privacy", "item": "https://raseshbhavsardev.github.io/glance/guide/privacy-updates.html"}]}]}</script>
+</head>
+<body>
+<div class="top"><nav>
+  <a class="brand" href="../"><img src="../img/icon.png" alt="">Glance</a>
+  <div class="links"><a href="../#features">Features</a><a href="./" aria-current="page">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance/releases">Release notes</a></div>
+  <span class="sp"></span>
+  <a href="https://github.com/RaseshBhavsarDev/glance" style="color:var(--mut);font-size:14px">GitHub</a>
+  <a class="btn primary sm" href="install.html">Download</a>
+</nav></div>
+<div class="doc">
+<nav class="toc" aria-label="User guide">
+<h4>Get started</h4>
+<a href="install.html">Install Glance</a>
+<a href="open-folder.html">Open a folder</a>
+<h4>Review</h4>
+<a href="review-changes.html">Review what changed</a>
+<a href="diffs.html">Read a diff</a>
+<a href="change-river.html">The Change river</a>
+<a href="line-history.html">Line history (git blame)</a>
+<a href="go-to-definition.html">Go to Definition</a>
+<h4>Write</h4>
+<a href="editing.html">Write and edit code</a>
+<a href="search.html">Quick open and search</a>
+<a href="terminal-markdown.html">Terminal and Markdown</a>
+<a href="large-files.html">Huge files and logs</a>
+<h4>Commit</h4>
+<a href="commit.html">Stage, commit and discard</a>
+<a href="stash.html">Stash</a>
+<a href="merge-conflicts.html">Resolve merge conflicts</a>
+<a href="branches.html">Branches, pull and push</a>
+<h4>Reference</h4>
+<a href="shortcuts.html">All shortcuts</a>
+<a href="privacy-updates.html" aria-current="page">Updates and privacy</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+</nav>
+<article>
+<div class="crumb"><a href="./">User guide</a> › Reference</div>
+<h1>Updates and privacy</h1>
+<p class="lede">Glance doesn't send your code, or anything about you, anywhere.</p>
+
+<h2>Privacy</h2>
+<ul><li>No account and no sign-in.</li><li>No telemetry or analytics.</li><li>No AI features of its own.</li><li>Network use is only your own <code>git pull</code> / <code>git push</code>, and the update check below.</li></ul>
+<h2>Updates</h2>
+<p>Glance checks for a new version once a day. When one is out, a quiet banner appears: <b>Install</b>, <b>Remind me later</b> or <b>Skip this version</b>. Nothing installs until you say so, and updates must be signed with the project's key. You can turn the daily check off.</p>
+
+<div class="pager"><a href="shortcuts.html"><small>← Previous</small><b>All shortcuts</b></a><a class="next" href="troubleshooting.html"><small>Next →</small><b>Troubleshooting</b></a></div>
+</article>
+</div>
+<footer class="site"><div class="wrap">
+  <span>Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a></span>
+  <span class="sp"></span>
+  <a href="../">Home</a><a href="./">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance">Glance on GitHub</a>
+</div></footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var t=b.parentNode.querySelector('code').textContent;navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)})})});
+</script>
+</body>
+</html>

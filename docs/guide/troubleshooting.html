@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glance troubleshooting – 'can't be opened' and more</title>
+<meta name="description" content="Fixes for common Glance questions: macOS says it can't be opened, Intel Macs, push asks for a password, and more.">
+<link rel="canonical" href="https://raseshbhavsardev.github.io/glance/guide/troubleshooting.html">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="stylesheet" href="../site.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Glance">
+<meta property="og:title" content="Glance troubleshooting – 'can't be opened' and more">
+<meta property="og:description" content="Fixes for common Glance questions: macOS says it can't be opened, Intel Macs, push asks for a password, and more.">
+<meta property="og:url" content="https://raseshbhavsardev.github.io/glance/guide/troubleshooting.html">
+<meta property="og:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Troubleshooting", "description": "Fixes for common Glance questions: macOS says it can't be opened, Intel Macs, push asks for a password, and more.", "url": "https://raseshbhavsardev.github.io/glance/guide/troubleshooting.html", "about": {"@type": "SoftwareApplication", "name": "Glance"}, "author": {"@type": "Person", "name": "Rasesh Bhavsar"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Glance", "item": "https://raseshbhavsardev.github.io/glance/"}, {"@type": "ListItem", "position": 2, "name": "User guide", "item": "https://raseshbhavsardev.github.io/glance/guide/"}, {"@type": "ListItem", "position": 3, "name": "Troubleshooting", "item": "https://raseshbhavsardev.github.io/glance/guide/troubleshooting.html"}]}]}</script>
+</head>
+<body>
+<div class="top"><nav>
+  <a class="brand" href="../"><img src="../img/icon.png" alt="">Glance</a>
+  <div class="links"><a href="../#features">Features</a><a href="./" aria-current="page">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance/releases">Release notes</a></div>
+  <span class="sp"></span>
+  <a href="https://github.com/RaseshBhavsarDev/glance" style="color:var(--mut);font-size:14px">GitHub</a>
+  <a class="btn primary sm" href="install.html">Download</a>
+</nav></div>
+<div class="doc">
+<nav class="toc" aria-label="User guide">
+<h4>Get started</h4>
+<a href="install.html">Install Glance</a>
+<a href="open-folder.html">Open a folder</a>
+<h4>Review</h4>
+<a href="review-changes.html">Review what changed</a>
+<a href="diffs.html">Read a diff</a>
+<a href="change-river.html">The Change river</a>
+<a href="line-history.html">Line history (git blame)</a>
+<a href="go-to-definition.html">Go to Definition</a>
+<h4>Write</h4>
+<a href="editing.html">Write and edit code</a>
+<a href="search.html">Quick open and search</a>
+<a href="terminal-markdown.html">Terminal and Markdown</a>
+<a href="large-files.html">Huge files and logs</a>
+<h4>Commit</h4>
+<a href="commit.html">Stage, commit and discard</a>
+<a href="stash.html">Stash</a>
+<a href="merge-conflicts.html">Resolve merge conflicts</a>
+<a href="branches.html">Branches, pull and push</a>
+<h4>Reference</h4>
+<a href="shortcuts.html">All shortcuts</a>
+<a href="privacy-updates.html">Updates and privacy</a>
+<a href="troubleshooting.html" aria-current="page">Troubleshooting</a>
+</nav>
+<article>
+<div class="crumb"><a href="./">User guide</a> › Reference</div>
+<h1>Troubleshooting</h1>
+<p class="lede">Quick answers to the questions people ask most.</p>
+
+<h2>macOS says Glance "can't be opened" or "is damaged"</h2>
+<p>Glance isn't notarized by Apple, so macOS blocks it the first time. Run this once in Terminal, then open Glance again:</p>
+<div class="cmd"><code>xattr -dr com.apple.quarantine /Applications/Glance.app</code><button type="button" data-copy>Copy</button></div>
+<p>See <a href="install.html">Install Glance</a> for why this is safe.</p>
+<h2>It won't install on my Mac</h2>
+<p>Glance needs macOS 11 or later on Apple Silicon (M1 or newer). Intel Macs aren't supported yet.</p>
+<h2>Pull or push fails</h2>
+<p>Glance uses your own git. If <code>git push</code> works in Terminal from the same folder, it works in Glance. Check your SSH key or credential helper there first.</p>
+<h2>A file shows as read-only</h2>
+<p>Check <b>View › Read-Only Mode</b>. Files over 2 MB always open in the read-only large-file viewer; use <b>Open in Editor</b> to change them.</p>
+<h2>Something else</h2>
+<p><a href="https://github.com/RaseshBhavsarDev/glance/issues">Open an issue on GitHub</a>.</p>
+
+<div class="pager"><a href="privacy-updates.html"><small>← Previous</small><b>Updates and privacy</b></a><a class="next" href="../"><small>Back to</small><b>Glance home</b></a></div>
+</article>
+</div>
+<footer class="site"><div class="wrap">
+  <span>Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a></span>
+  <span class="sp"></span>
+  <a href="../">Home</a><a href="./">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance">Glance on GitHub</a>
+</div></footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var t=b.parentNode.querySelector('code').textContent;navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)})})});
+</script>
+</body>
+</html>

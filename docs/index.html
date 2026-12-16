@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Google Search Console: same tag as the Pipelines site. If Search Console shows a different
-     content value when you add https://raseshbhavsardev.github.io/glance/, replace it here. -->
 <meta name="google-site-verification" content="XsmvSt-8OTrYvbQAIte9hJZWptbAomKPCadDlLUPouY" />
-<title>Glance – lightweight Mac app to review AI-written code and commit it</title>
-<meta name="description" content="Glance is a free, open-source Mac app for reviewing code that AI wrote and committing it. Browse the codebase, read every change as a clear diff, stage and commit, all in a light native app with Cursor's layout and shortcuts and no AI of its own.">
-<meta name="keywords" content="code review app, review AI code, git client Mac, diff viewer, lightweight Cursor alternative, Claude Code, macOS, Tauri, open source">
+<title>Glance – Free Git Client &amp; Code Editor for Mac (6 MB)</title>
+<meta name="description" content="Glance is a free, open-source code editor and Git client for Mac, on GitHub. Clear diffs, Line history, stash and merge conflicts beside your code. A 6 MB download.">
 <link rel="canonical" href="https://raseshbhavsardev.github.io/glance/">
 <link rel="icon" type="image/png" href="img/icon.png">
+<link rel="stylesheet" href="site.css">
+<meta name="theme-color" content="#0e0f13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Glance – review AI-written code and commit it, on your Mac">
-<meta property="og:description" content="Browse the code, review the changes, commit them. One light native app with Cursor's layout and shortcuts. Free and open source.">
+<meta property="og:site_name" content="Glance">
+<meta property="og:title" content="Glance – the 6 MB code editor for Mac, with Git built in">
+<meta property="og:description" content="Write code, read every change before you commit, and push it. Free and open source.">
 <meta property="og:url" content="https://raseshbhavsardev.github.io/glance/">
 <meta property="og:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,123 +22,264 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Glance","operatingSystem":"macOS 11 or later (Apple Silicon)","applicationCategory":"DeveloperApplication","description":"Lightweight Mac app to review AI-written code and commit it.","softwareVersion":"0.2.8","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Rasesh Bhavsar","url":"https://github.com/RaseshBhavsarDev"},"downloadUrl":"https://github.com/RaseshBhavsarDev/glance/releases/latest","codeRepository":"https://github.com/RaseshBhavsarDev/glance"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Glance","alternateName":"Glance Git","operatingSystem":"macOS 11 or later (Apple Silicon)","applicationCategory":"DeveloperApplication","description":"Free, open-source code editor and Git client for Mac. A 6 MB download.","softwareVersion":"0.3.0","fileSize":"6MB","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Rasesh Bhavsar","url":"https://github.com/RaseshBhavsarDev"},"downloadUrl":"https://github.com/RaseshBhavsarDev/glance/releases/latest","codeRepository":"https://github.com/RaseshBhavsarDev/glance","screenshot":"https://raseshbhavsardev.github.io/glance/img/dark.png"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"macOS says Glance can't be opened. Is it safe?","acceptedAnswer":{"@type":"Answer","text":"Yes. Glance is free, open source and not notarized by Apple, which needs a paid developer account. Run xattr -dr com.apple.quarantine /Applications/Glance.app once in Terminal and macOS remembers. Updates from inside the app don't need it again."}},
+{"@type":"Question","name":"Does Glance send my code anywhere?","acceptedAnswer":{"@type":"Answer","text":"No. The only network calls are your own git pull and push, and an optional daily update check. No account, no telemetry."}},
+{"@type":"Question","name":"Is Glance a full IDE?","acceptedAnswer":{"@type":"Answer","text":"No, on purpose. You get a fast editor and Git, without IntelliSense, debuggers or extensions."}},
+{"@type":"Question","name":"Does Glance run on Intel Macs or Windows?","acceptedAnswer":{"@type":"Answer","text":"Not yet. Glance needs macOS 11 or later on Apple Silicon (M1 or newer)."}}
+]}
 </script>
 <style>
-  :root { --bg:#0e0f13; --fg:#f2f2f7; --muted:#a1a1a8; --card:#15161a; --line:rgba(255,255,255,.08); --accent:#4c8dff; color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin:0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; background: radial-gradient(1200px 600px at 50% -200px, #1b2a52 0%, var(--bg) 60%); color: var(--fg); }
-  a { color: var(--accent); text-decoration: none; }
-  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
-  nav { display:flex; align-items:center; gap:10px; padding:20px 0; font-weight:600; }
-  nav img { width:28px; height:28px; }
-  nav .sp { flex:1; }
-  nav a.gh { color: var(--muted); font-weight:500; }
-  header { text-align:center; padding: 56px 0 36px; }
-  header img.logo { width: 96px; height: 96px; }
-  h1 { font-size: clamp(32px, 5vw, 52px); line-height:1.1; margin: 16px 0 12px; letter-spacing: -1px; }
-  .sub { color: var(--muted); font-size: 19px; max-width: 700px; margin: 0 auto 28px; }
-  .cta { display:inline-flex; gap:12px; flex-wrap:wrap; justify-content:center; }
-  .btn { display:inline-flex; align-items:center; gap:8px; padding: 12px 22px; border-radius: 10px; font-weight:600; }
-  .btn.primary { background: var(--accent); color:#0b0d12; }
-  .btn.ghost { border:1px solid var(--line); color: var(--fg); }
-  .note { color: var(--muted); font-size: 13px; margin-top: 12px; }
-  .shot { margin: 40px auto 0; border-radius: 12px; overflow:hidden; border:1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
-  .shot img { display:block; width:100%; height:auto; }
-  section { padding: 64px 0 0; }
-  h2 { font-size: 28px; margin: 0 0 20px; text-align:center; letter-spacing:-.3px; }
-  .lead { color: var(--muted); text-align:center; max-width: 720px; margin: -8px auto 24px; }
-  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:16px; }
-  .f { background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 18px; }
-  .f b { display:block; margin-bottom:4px; }
-  .f span { color: var(--muted); font-size: 15px; }
-  .two { display:grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .two figure { margin:0; }
-  .two figcaption { color: var(--muted); font-size: 14px; text-align:center; margin-top: 8px; }
-  .two img { width:100%; border-radius: 10px; border:1px solid var(--line); }
-  table { margin: 0 auto; border-collapse: collapse; color: var(--muted); font-size: 15px; }
-  td { padding: 6px 14px; border-bottom: 1px solid var(--line); }
-  td:first-child { color: var(--fg); }
-  kbd { font: 13px "SF Mono", Menlo, monospace; background: var(--card); border:1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--fg); }
-  ol { max-width: 720px; margin: 0 auto; color: var(--muted); }
-  ol li { margin-bottom: 10px; } ol b { color: var(--fg); }
-  code { background: var(--card); padding: 2px 6px; border-radius: 5px; font-size: 14px; }
-  footer { text-align:center; color: var(--muted); font-size: 14px; padding: 64px 0 40px; }
-  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } .wrap { padding: 0 16px; } }
+  .hero{text-align:center;padding:72px 0 0}
+  .pill{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--fg);border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px 5px 6px}
+  .pill b{background:var(--acc);color:var(--accfg);border-radius:999px;padding:1px 8px;font-size:12px}
+  .hero h1{font-size:clamp(36px,6vw,58px);line-height:1.06;letter-spacing:-1.6px;margin:22px 0 16px}
+  .hero .sub{color:var(--mut);font-size:19px;max-width:640px;margin:0 auto 28px}
+  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .note{color:var(--mut);font-size:13px;margin:12px 0 0}
+  .shot{margin:44px auto 0;border-radius:12px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}
+  .shot img{display:block;width:100%;height:auto}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:40px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:left;overflow:hidden}
+  .stats>div{padding:22px 24px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 -1px -1px 0}
+  .stats strong{display:block;font-size:40px;letter-spacing:-1.2px;line-height:1.1}
+  .stats span{color:var(--mut);font-size:14px}
+  .proof{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px;margin-top:32px;text-align:left}
+  .proof>div{border-top:2px solid var(--acc);padding-top:14px}.proof>div:nth-child(2){border-color:var(--add)}.proof>div:nth-child(3){border-color:var(--con)}
+  .proof b{font-size:17px}.proof p{color:var(--mut);font-size:15px;margin:4px 0 0}
+  section{padding-top:112px}
+  .kicker{font:13px "SF Mono",Menlo,monospace;color:var(--acc);letter-spacing:.5px}
+  .head{text-align:center;margin-bottom:56px}
+  .head h2{font-size:clamp(30px,4.5vw,40px);letter-spacing:-1px;margin:10px 0;line-height:1.15}
+  .head p{color:var(--mut);margin:0}
+  .feat{display:flex;flex-wrap:wrap;gap:56px;align-items:center;padding:24px 0 72px}
+  .feat.rev{flex-wrap:wrap-reverse}
+  .feat .txt{flex:1 1 360px;min-width:0}
+  .feat .num{font:13px "SF Mono",Menlo,monospace;color:var(--mut)}
+  .feat h3{font-size:30px;letter-spacing:-.6px;margin:8px 0 12px;line-height:1.2}
+  .feat .txt>p{color:var(--mut);margin:0 0 20px}
+  .feat ul{list-style:none;padding:0;margin:0;display:grid;gap:10px;font-size:15px}
+  .feat li span{color:var(--mut)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+  .vis{flex:1 1 480px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+  .code{font:12.5px/22px "SF Mono",Menlo,monospace;padding:8px 0;flex:1;min-width:0;overflow:hidden}
+  .code div{padding:0 14px;white-space:pre}
+  .code .a{background:var(--addbg)}.code .d{background:var(--delbg)}.code .m{color:var(--mut)}
+  .river{width:14px;border-left:1px solid var(--line);position:relative;background:var(--bg2)}
+  .river i{position:absolute;left:3px;right:3px;border-radius:1px}
+  .row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+  .also{border-top:1px solid var(--line);padding-top:48px;margin-top:40px}
+  .also h3{font-size:20px;margin:0 0 24px}
+  .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px 32px;font-size:14.5px}
+  .grid4 p{color:var(--mut);margin:2px 0 0}
+  .new{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:32px;display:flex;flex-wrap:wrap;gap:32px}
+  .keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;font-size:14px}
+  .keys div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;justify-content:space-between;align-items:center}
+  .two{display:flex;flex-wrap:wrap;gap:48px}.two>div{flex:1 1 400px;min-width:0}
+  .two h2{font-size:28px;letter-spacing:-.5px;margin:0 0 20px}
+  ol.steps{margin:0;padding-left:20px;color:var(--mut);display:grid;gap:14px}ol.steps b{color:var(--fg)}
+  details{border-top:1px solid var(--line);padding:14px 0}details:last-child{border-bottom:1px solid var(--line)}
+  summary{font-weight:600;cursor:pointer}details p{color:var(--mut);margin:6px 0 0}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <nav><img src="img/icon.png" alt=""> Glance <span class="sp"></span><a class="gh" href="https://github.com/RaseshBhavsarDev/glance">GitHub</a></nav>
-  <header>
-    <img class="logo" src="img/icon.png" alt="Glance app icon">
-    <h1>AI writes the code.<br>You review it and commit.</h1>
-    <p class="sub">Glance is a small, native-feeling Mac app for exactly that job: browse the codebase, read every change as a clear diff, stage and commit. It looks and navigates like Cursor, without the weight and without another AI in the way.</p>
-    <div class="cta">
-      <a class="btn primary" href="https://github.com/RaseshBhavsarDev/glance/releases/latest">Download for Mac (.dmg)</a>
-      <a class="btn ghost" href="https://github.com/RaseshBhavsarDev/glance">View source on GitHub</a>
+<div class="top"><nav>
+  <a class="brand" href="./"><img src="img/icon.png" alt="">Glance</a>
+  <div class="links"><a href="#features">Features</a><a href="#new">What's new</a><a href="guide/">User guide</a><a href="#shortcuts">Shortcuts</a><a href="#faq">FAQ</a></div>
+  <span class="sp"></span>
+  <a class="links" href="https://github.com/RaseshBhavsarDev/glance" style="color:var(--mut);font-size:14px">GitHub</a>
+  <a class="btn primary sm" href="#install">Download</a>
+</nav></div>
+
+<main class="wrap">
+<header class="hero">
+  <a class="pill" href="#new"><b>0.3.0</b>Go to Definition and the Change river are here →</a>
+  <h1>The 6 MB code editor<br>for Mac, with Git built in.</h1>
+  <p class="sub">Write code, read every change before you commit, and push it. Everything a full editor gives you for the job, at a fraction of the weight. Free and open source.</p>
+  <div class="cta">
+    <a class="btn primary" href="#install">Download for Mac</a>
+    <a class="btn ghost" href="guide/">Read the user guide</a>
+  </div>
+  <p class="note">Free and open source (MIT) · macOS 11 or later · Apple Silicon (M1 or newer)</p>
+  <div class="shot"><picture><source srcset="img/light.png" media="(prefers-color-scheme: light)"><img src="img/dark.png" alt="Glance showing changed files next to a side-by-side diff" width="1280" height="800"></picture></div>
+  <div class="stats">
+    <div><strong>6 MB</strong><span>download. Installs in seconds.</span></div>
+    <div><strong>~90 MB</strong><span>of memory at launch, about 120 MB with a repo open.</span></div>
+    <div><strong>500 MB</strong><span>log files open in about a second, memory stays flat.</span></div>
+    <div><strong>0</strong><span>bundled browser engines. It uses the WebKit already in macOS.</span></div>
+  </div>
+  <div class="proof">
+    <div><b>Edit with the essentials</b><p>Multi-cursor, find and replace, folding, auto save, Go to Definition and a terminal. No bloat.</p></div>
+    <div><b>Git at its heart</b><p>Clear diffs, the Change river, Line history, stash and merge conflicts, right beside your code.</p></div>
+    <div><b>Free and private</b><p>MIT licensed. No account, no telemetry, no AI of its own. Your git, your keys.</p></div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="head">
+    <div class="kicker">WRITE · REVIEW · COMMIT</div>
+    <h2>Read every change<br>before you commit.</h2>
+    <p>Write, review and commit, done well. The details live in the <a href="guide/">user guide</a>.</p>
+  </div>
+
+  <div class="feat">
+    <div class="txt">
+      <div class="num">01 · Review</div>
+      <h3>See exactly what changed.</h3>
+      <p>Every changed file and every line, live as it's written, by you or by your tools. The Change river shows where the edits are before you scroll.</p>
+      <ul>
+        <li><i class="dot" style="background:var(--add)"></i><b>Side by side or inline</b> <span>· <kbd>F7</kbd> jumps to the next change</span></li>
+        <li><i class="dot" style="background:var(--chg)"></i><b>Change river</b> <span>· every edit marked on one strip</span></li>
+        <li><i class="dot" style="background:var(--con)"></i><b>Line history</b> <span>· who changed this line, and when</span></li>
+        <li><i class="dot" style="background:var(--del)"></i><b>Live refresh</b> <span>· edits from any tool appear in half a second</span></li>
+      </ul>
+      <p style="margin-top:16px"><a href="guide/review-changes.html">How to review changes →</a></p>
     </div>
-    <div class="note">Free and open source (MIT) · Requires macOS 11 Big Sur or later · Apple Silicon (M1 or newer); Intel Macs not supported yet</div>
-    <div class="shot"><img src="img/dark.png" alt="Glance showing changed files as cards with +/− counts next to a side-by-side diff" width="1280" height="800"></div>
-  </header>
-
-  <section>
-    <h2>Browse, review, commit</h2>
-    <p class="lead">Everything between "the AI finished" and "it's committed", in one window.</p>
-    <div class="grid">
-      <div class="f"><b>Changes you can scan</b><span>Every changed file as a card: status, +/− counts, a change bar and how long ago it changed.</span></div>
-      <div class="f"><b>Clear diffs</b><span>Side by side or inline, with <kbd>F7</kbd> to jump to the next change. Renames, deletions and binaries handled.</span></div>
-      <div class="f"><b>Who changed this line</b><span>Click a line to see who last changed it and when, right at the end of the line. Hover for the full commit. Lines the AI just wrote say "Not committed yet".</span></div>
-      <div class="f"><b>Stage and commit</b><span>Tick to stage, write the message, <kbd>⌘↵</kbd>. Discards always ask first and go to the Trash.</span></div>
-      <div class="f"><b>Stash, like VS Code</b><span>Set changes aside for a clean tree and bring them back later. Stash everything, only what's staged, or one file with a right-click. See what's in a stash before you restore it.</span></div>
-      <div class="f"><b>Live while the AI works</b><span>Edits from Claude, Cursor or anything else show up on their own, in about half a second.</span></div>
-      <div class="f"><b>Merge conflicts, solved in place</b><span>Accept the current change, the incoming one or both, right above each conflict, like VS Code. Compare the two sides, jump between conflicts, abort or commit the merge.</span></div>
-      <div class="f"><b>Jump to the definition</b><span>⌘-click a function or class to open where it's defined, even in another file, with a short list when there are several. Back and forward with <kbd>⌃-</kbd>. No language server needed.</span></div>
-      <div class="f"><b>See every change at a glance</b><span>A thin strip beside the file and the diff marks each change since the last commit: added, changed, removed and conflicts. Click a mark to jump there, or drag to scroll.</span></div>
-      <div class="f"><b>The whole codebase</b><span>File tree, quick open <kbd>⌘P</kbd> and search across files <kbd>⌘⇧F</kbd>, next to the diff. The tree follows the file you have open, and shows ignored files like .env dimmed.</span></div>
-      <div class="f"><b>Branches and sync</b><span>Switch branch, pull and push from the title bar, using your own git, SSH keys and credentials.</span></div>
-      <div class="f"><b>Small fixes in place</b><span>Fix a typo while you review, even inside a diff. Saving checks the AI hasn't changed the file underneath you.</span></div>
-      <div class="f"><b>Markdown and terminal</b><span>Rendered Markdown with diagrams <kbd>⌘⇧V</kbd>, and your own shell in a built-in terminal <kbd>⌃`</kbd>.</span></div>
-      <div class="f"><b>Light on your Mac</b><span>A Tauri app on macOS's own WebKit: around 100 MB with a repo open, where Cursor uses gigabytes.</span></div>
-      <div class="f"><b>No AI, no tracking</b><span>No accounts, no telemetry. The only network calls are your own pull and push, plus an optional daily update check.</span></div>
-      <div class="f"><b>Updates when you want them</b><span>New versions appear as a quiet banner. Install in one click, remind me later, or skip. Signed, and never forced.</span></div>
-      <div class="f"><b>Huge logs, opened in a second</b><span>Text files over 2 MB, even a 500 MB server log, open read-only at the newest line and follow new output live. Search the whole file, with log colours intact. Memory stays flat whatever the size.</span></div>
-      <div class="f"><b>Folders without git</b><span>Open any folder to browse, search and edit, and turn it into a repo with one click when you're ready.</span></div>
+    <div class="vis" aria-hidden="true">
+      <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px"><span class="mono">auth/session.ts</span><span style="color:var(--add);font-size:12px">+6</span><span style="color:var(--del);font-size:12px">−2</span><span class="sp"></span><span class="muted" style="font-size:12px">changed 12s ago</span></div>
+      <div style="display:flex">
+        <div class="code">
+<div class="m">14  export async function refresh(token) {</div>
+<div class="d"><span style="color:var(--del)">− </span>  const res = await fetch(URL)</div>
+<div class="a"><span style="color:var(--add)">+ </span>  const res = await fetch(URL, {</div>
+<div class="a"><span style="color:var(--add)">+ </span>    headers: authHeaders(token),</div>
+<div class="a"><span style="color:var(--add)">+ </span>  })</div>
+<div class="m">19    if (!res.ok) throw new AuthError()   <i>You · Not committed yet</i></div>
+<div class="m">20    return res.json()</div>
+<div class="m">21  }</div>
+<div class="a"><span style="color:var(--add)">+ </span>export const TTL = 15 * 60</div>
+<div class="m">23</div>
+        </div>
+        <div class="river">
+          <i style="top:6px;height:70px;border:1px solid var(--mut);opacity:.5;background:none"></i>
+          <i style="top:30px;height:3px;background:var(--del)"></i>
+          <i style="top:36px;height:16px;background:var(--add)"></i>
+          <i style="top:98px;height:10px;background:var(--chg)"></i>
+          <i style="top:150px;height:8px;background:var(--add)"></i>
+          <i style="top:196px;height:6px;background:var(--con)"></i>
+        </div>
+      </div>
     </div>
-  </section>
+  </div>
 
-  <section>
-    <h2>Cursor's shortcuts, already in your fingers</h2>
-    <table>
-      <tr><td>Quick open</td><td><kbd>⌘P</kbd></td><td>Search across files</td><td><kbd>⌘⇧F</kbd></td></tr>
-      <tr><td>Source Control</td><td><kbd>⌃⇧G</kbd></td><td>Toggle sidebar</td><td><kbd>⌘B</kbd></td></tr>
-      <tr><td>Next / previous change</td><td><kbd>F7</kbd> <kbd>⇧F7</kbd></td><td>Commit</td><td><kbd>⌘↵</kbd></td></tr>
-      <tr><td>Markdown preview</td><td><kbd>⌘⇧V</kbd></td><td>Terminal</td><td><kbd>⌃`</kbd></td></tr>
-      <tr><td>Go to Definition</td><td><kbd>⌘</kbd>-click <kbd>F12</kbd></td><td>Back / Forward</td><td><kbd>⌃-</kbd> <kbd>⌃⇧-</kbd></td></tr>
-    </table>
-  </section>
-
-  <section>
-    <h2>Light and dark, like the rest of macOS</h2>
-    <div class="two">
-      <figure><img src="img/dark.png" alt="Glance in dark mode" loading="lazy"><figcaption>Dark</figcaption></figure>
-      <figure><img src="img/light.png" alt="Glance in light mode" loading="lazy"><figcaption>Light</figcaption></figure>
+  <div class="feat rev">
+    <div class="vis" aria-hidden="true" style="padding:18px 0">
+      <div class="code" style="padding:0">
+<div class="m">import { billing } from './services/billing'</div>
+<div> </div>
+<div>const total = billing.<u style="color:var(--acc);text-underline-offset:3px">calculateTotal</u>(cart)</div>
+<div class="m">send(total)</div>
+      </div>
+      <div style="margin:14px 18px 0 60px;background:var(--card2);border:1px solid var(--line);border-radius:10px;font-size:13px;overflow:hidden">
+        <div class="muted" style="padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px">2 definitions of calculateTotal</div>
+        <div style="padding:8px 12px;background:var(--acc);color:var(--accfg);display:flex;justify-content:space-between"><span class="mono">services/billing.ts</span><span>line 42</span></div>
+        <div style="padding:8px 12px;display:flex;justify-content:space-between"><span class="mono">legacy/cart.js</span><span class="muted">line 118</span></div>
+      </div>
+      <div class="muted" style="padding:14px 18px 0;font-size:12px"><kbd>⌘</kbd>-click or <kbd>F12</kbd> to jump · <kbd>⌃-</kbd> to come back</div>
     </div>
-  </section>
+    <div class="txt">
+      <div class="num">02 · Write</div>
+      <h3>Everything you need to write code. Nothing you don't.</h3>
+      <p>A fast editor with the tools you reach for every day. No extensions to manage, no language servers, no setup.</p>
+      <ul>
+        <li><b>Multi-cursor, find and replace</b> <span>· <kbd>⌘D</kbd>, <kbd>⌘F</kbd></span></li>
+        <li><b>Go to Definition</b> <span>· <kbd>⌘</kbd>-click, follows imports</span></li>
+        <li><b>Quick open and search</b> <span>· <kbd>⌘P</kbd>, <kbd>⌘⇧F</kbd></span></li>
+        <li><b>Auto save and a terminal</b> <span>· <kbd>⌃`</kbd> opens your shell</span></li>
+      </ul>
+      <p style="margin-top:16px"><a href="guide/editing.html">How editing works →</a></p>
+    </div>
+  </div>
 
-  <section>
+  <div class="feat" style="padding-bottom:40px">
+    <div class="txt">
+      <div class="num">03 · Commit</div>
+      <h3>Ship it without the terminal.</h3>
+      <p>Tick, type, <kbd>⌘↵</kbd>. Uses your own git, SSH keys and credentials. Discards always ask first.</p>
+      <ul>
+        <li><b>Stage per file or all</b> <span>· discards go to the Trash</span></li>
+        <li><b>Stash</b> <span>· everything, staged, or one file</span></li>
+        <li><b>Merge conflicts</b> <span>· Accept Current, Incoming or Both</span></li>
+        <li><b>Branch, pull, push</b> <span>· right in the title bar</span></li>
+      </ul>
+      <p style="margin-top:16px"><a href="guide/commit.html">How to commit →</a></p>
+    </div>
+    <div class="vis" aria-hidden="true" style="padding:16px;font-size:13.5px">
+      <div style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg2)">Add auth headers to session refresh</div>
+      <div style="margin-top:10px;background:var(--acc);color:var(--accfg);text-align:center;border-radius:8px;padding:8px;font-weight:600">Commit 3 files ⌘↵</div>
+      <div class="muted" style="margin-top:16px;font-size:11.5px;letter-spacing:.6px">STAGED CHANGES · 3</div>
+      <div style="display:grid;gap:6px;margin-top:8px">
+        <div class="row"><span style="color:var(--add)">✓</span><span class="mono sp">auth/session.ts</span><span style="color:var(--add)">+6</span><span style="color:var(--del)">−2</span><b style="color:var(--con)">M</b></div>
+        <div class="row"><span style="color:var(--add)">✓</span><span class="mono sp">auth/headers.ts</span><span style="color:var(--add)">+18</span><b style="color:var(--add)">A</b></div>
+        <div class="row"><span style="color:var(--add)">✓</span><span class="mono sp">README.md</span><span style="color:var(--add)">+2</span><span style="color:var(--del)">−1</span><b style="color:var(--con)">M</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="also">
+    <h3>Also in the box</h3>
+    <div class="grid4">
+      <div><b>Huge logs, instantly</b><p>500 MB files open in a second and follow new lines live.</p></div>
+      <div><b>Edit inside a diff</b><p>Fix a line right where you spot it.</p></div>
+      <div><b>Markdown and diagrams</b><p>Rendered preview with <kbd>⌘⇧V</kbd>.</p></div>
+      <div><b>Built-in terminal</b><p>Your own shell, <kbd>⌃`</kbd>.</p></div>
+      <div><b>Any folder</b><p>No git? Browse and edit it, initialize Git in one click.</p></div>
+      <div><b>Several windows</b><p>Each repo in its own window.</p></div>
+      <div><b>Light and dark</b><p>Follows your Mac's appearance.</p></div>
+      <div><b>Signed, optional updates</b><p>A quiet banner. Install when you want.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="new">
+  <div class="new">
+    <div style="flex:1 1 260px"><div class="kicker">NEW IN 0.3.0</div><h3 style="font-size:24px;margin:6px 0 8px;letter-spacing:-.4px">What's new</h3><a href="https://github.com/RaseshBhavsarDev/glance/releases" style="font-size:14px">All release notes →</a></div>
+    <div class="grid4" style="flex:2 1 520px;gap:20px">
+      <div><b>Go to Definition</b><p><kbd>⌘</kbd>-click a name to jump to it.</p></div>
+      <div><b>Change river</b><p>Every change marked on one strip.</p></div>
+      <div><b>Windows stay separate</b><p>Shortcuts only touch the window you're in.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="shortcuts">
+  <div class="head" style="margin-bottom:28px"><h2 style="font-size:28px">Shortcuts you already know</h2><p>The ones you'll use every day. <a href="guide/shortcuts.html">Full list in the guide</a>.</p></div>
+  <div class="keys">
+    <div>Quick open <kbd>⌘P</kbd></div><div>Search <kbd>⌘⇧F</kbd></div><div>Next change <kbd>F7</kbd></div><div>Commit <kbd>⌘↵</kbd></div>
+    <div>Go to Definition <kbd>F12</kbd></div><div>Back <kbd>⌃-</kbd></div><div>Source Control <kbd>⌃⇧G</kbd></div><div>Terminal <kbd>⌃`</kbd></div>
+  </div>
+</section>
+
+<section id="install" class="two">
+  <div>
     <h2>Set up in a minute</h2>
-    <ol>
-      <li><b>Download</b> the .dmg from the <a href="https://github.com/RaseshBhavsarDev/glance/releases/latest">latest release</a> and drag Glance to Applications. The app isn't notarized yet, so the first time right-click it and choose Open.</li>
-      <li><b>Open a folder</b> with <kbd>⌘O</kbd>. Any git repo works; Glance uses the git already on your Mac.</li>
-      <li><b>Let the AI work.</b> Changes appear in Source Control as they happen. Review, stage, commit, push.</li>
-      <li><b>Stay current.</b> When a new version ships, Glance offers it inside the app. You decide when, or whether, to install.</li>
+    <ol class="steps">
+      <li><b>Download</b> the .dmg from the <a href="https://github.com/RaseshBhavsarDev/glance/releases/latest">latest release</a> and drag Glance to Applications.</li>
+      <li><b>Allow it once.</b> Glance is free and not notarized by Apple, so macOS asks you to confirm the first time. Paste this into Terminal, then open Glance as usual:
+        <div class="cmd"><code>xattr -dr com.apple.quarantine /Applications/Glance.app</code><button type="button" data-copy>Copy</button></div>
+        <div style="font-size:13.5px;margin-top:8px">It only removes the "downloaded from the internet" flag from Glance. <a href="guide/install.html">Why this is safe →</a></div></li>
+      <li><b>Open a folder</b> with <kbd>⌘O</kbd> and start coding. Updates arrive inside the app, so you only do this once.</li>
     </ol>
-  </section>
+  </div>
+  <div id="faq">
+    <h2>Questions</h2>
+    <details open><summary>macOS says Glance can't be opened. Is it safe?</summary><p>Yes. Glance is open source and not notarized by Apple, which needs a paid developer account. Run the one command on the left once and macOS remembers. All the code is <a href="https://github.com/RaseshBhavsarDev/glance">on GitHub</a>.</p></details>
+    <details><summary>Does Glance send my code anywhere?</summary><p>No. The only network calls are your own pull and push, and an optional daily update check. No account, no telemetry.</p></details>
+    <details><summary>Is it a full IDE?</summary><p>No, on purpose. You get a fast editor and Git, without IntelliSense, debuggers or extensions.</p></details>
+    <details><summary>Intel Mac or Windows?</summary><p>Not yet. Glance needs macOS 11 or later on Apple Silicon (M1 or newer).</p></details>
+  </div>
+</section>
+</main>
 
-  <footer>
-    Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a> · Fork it and build your own.
-  </footer>
-</div>
+<footer class="site"><div class="wrap">
+  <span>Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a></span>
+  <span class="sp"></span>
+  <a href="guide/">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance/releases">Release notes</a><a href="https://github.com/RaseshBhavsarDev/glance">Glance on GitHub</a>
+</div></footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var t=b.parentNode.querySelector('code').textContent;navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)})})});
+</script>
 </body>
 </html>

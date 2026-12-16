@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>See every change at a glance with the Change river – Glance guide</title>
+<meta name="description" content="A thin strip beside the code marks every added, changed and removed line since the last commit. Click a mark to jump there.">
+<link rel="canonical" href="https://raseshbhavsardev.github.io/glance/guide/change-river.html">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="stylesheet" href="../site.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Glance">
+<meta property="og:title" content="See every change at a glance with the Change river – Glance guide">
+<meta property="og:description" content="A thin strip beside the code marks every added, changed and removed line since the last commit. Click a mark to jump there.">
+<meta property="og:url" content="https://raseshbhavsardev.github.io/glance/guide/change-river.html">
+<meta property="og:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "The Change river", "description": "A thin strip beside the code marks every added, changed and removed line since the last commit. Click a mark to jump there.", "url": "https://raseshbhavsardev.github.io/glance/guide/change-river.html", "about": {"@type": "SoftwareApplication", "name": "Glance"}, "author": {"@type": "Person", "name": "Rasesh Bhavsar"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Glance", "item": "https://raseshbhavsardev.github.io/glance/"}, {"@type": "ListItem", "position": 2, "name": "User guide", "item": "https://raseshbhavsardev.github.io/glance/guide/"}, {"@type": "ListItem", "position": 3, "name": "The Change river", "item": "https://raseshbhavsardev.github.io/glance/guide/change-river.html"}]}]}</script>
+</head>
+<body>
+<div class="top"><nav>
+  <a class="brand" href="../"><img src="../img/icon.png" alt="">Glance</a>
+  <div class="links"><a href="../#features">Features</a><a href="./" aria-current="page">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance/releases">Release notes</a></div>
+  <span class="sp"></span>
+  <a href="https://github.com/RaseshBhavsarDev/glance" style="color:var(--mut);font-size:14px">GitHub</a>
+  <a class="btn primary sm" href="install.html">Download</a>
+</nav></div>
+<div class="doc">
+<nav class="toc" aria-label="User guide">
+<h4>Get started</h4>
+<a href="install.html">Install Glance</a>
+<a href="open-folder.html">Open a folder</a>
+<h4>Review</h4>
+<a href="review-changes.html">Review what changed</a>
+<a href="diffs.html">Read a diff</a>
+<a href="change-river.html" aria-current="page">The Change river</a>
+<a href="line-history.html">Line history (git blame)</a>
+<a href="go-to-definition.html">Go to Definition</a>
+<h4>Write</h4>
+<a href="editing.html">Write and edit code</a>
+<a href="search.html">Quick open and search</a>
+<a href="terminal-markdown.html">Terminal and Markdown</a>
+<a href="large-files.html">Huge files and logs</a>
+<h4>Commit</h4>
+<a href="commit.html">Stage, commit and discard</a>
+<a href="stash.html">Stash</a>
+<a href="merge-conflicts.html">Resolve merge conflicts</a>
+<a href="branches.html">Branches, pull and push</a>
+<h4>Reference</h4>
+<a href="shortcuts.html">All shortcuts</a>
+<a href="privacy-updates.html">Updates and privacy</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+</nav>
+<article>
+<div class="crumb"><a href="./">User guide</a> › Review</div>
+<h1>The Change river</h1>
+<p class="lede">A thin strip on the right edge of the file view and both diff views marks every change since the last commit.</p>
+
+<div class="legend">
+<div><i style="background:var(--add)"></i>Added lines</div>
+<div><i style="background:var(--chg)"></i>Changed lines</div>
+<div><i style="background:var(--del);height:3px"></i>Removed lines</div>
+<div><i style="background:var(--con)"></i>Merge conflict</div>
+</div>
+<p>A grey box shows the part of the file you're looking at.</p>
+<h2>Use it</h2>
+<ul>
+<li><b>Click a mark</b> to jump there. The line flashes so you can find it.</li>
+<li><b>Click or drag</b> anywhere else on the strip to scroll.</li>
+<li><b>Hover a mark</b> to see what it is, like <code>+3 −1 · lines 35–37</code>.</li>
+</ul>
+<p>In the file view, thin bars in the same colours also sit beside the line numbers.</p>
+<p class="muted">Files with no changes, new (untracked) files, folders without Git, the large-file viewer and Markdown preview don't show a river.</p>
+
+<div class="pager"><a href="diffs.html"><small>← Previous</small><b>Read a diff</b></a><a class="next" href="line-history.html"><small>Next →</small><b>Line history (git blame)</b></a></div>
+</article>
+</div>
+<footer class="site"><div class="wrap">
+  <span>Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a></span>
+  <span class="sp"></span>
+  <a href="../">Home</a><a href="./">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance">Glance on GitHub</a>
+</div></footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var t=b.parentNode.querySelector('code').textContent;navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)})})});
+</script>
+</body>
+</html>

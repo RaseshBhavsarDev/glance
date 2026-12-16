@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line history (git blame) for Mac – Glance guide</title>
+<meta name="description" content="See who last changed any line and when, with the full commit on hover. Uncommitted lines are marked.">
+<link rel="canonical" href="https://raseshbhavsardev.github.io/glance/guide/line-history.html">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="stylesheet" href="../site.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Glance">
+<meta property="og:title" content="Line history (git blame) for Mac – Glance guide">
+<meta property="og:description" content="See who last changed any line and when, with the full commit on hover. Uncommitted lines are marked.">
+<meta property="og:url" content="https://raseshbhavsardev.github.io/glance/guide/line-history.html">
+<meta property="og:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Line history (git blame)", "description": "See who last changed any line and when, with the full commit on hover. Uncommitted lines are marked.", "url": "https://raseshbhavsardev.github.io/glance/guide/line-history.html", "about": {"@type": "SoftwareApplication", "name": "Glance"}, "author": {"@type": "Person", "name": "Rasesh Bhavsar"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Glance", "item": "https://raseshbhavsardev.github.io/glance/"}, {"@type": "ListItem", "position": 2, "name": "User guide", "item": "https://raseshbhavsardev.github.io/glance/guide/"}, {"@type": "ListItem", "position": 3, "name": "Line history (git blame)", "item": "https://raseshbhavsardev.github.io/glance/guide/line-history.html"}]}]}</script>
+</head>
+<body>
+<div class="top"><nav>
+  <a class="brand" href="../"><img src="../img/icon.png" alt="">Glance</a>
+  <div class="links"><a href="../#features">Features</a><a href="./" aria-current="page">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance/releases">Release notes</a></div>
+  <span class="sp"></span>
+  <a href="https://github.com/RaseshBhavsarDev/glance" style="color:var(--mut);font-size:14px">GitHub</a>
+  <a class="btn primary sm" href="install.html">Download</a>
+</nav></div>
+<div class="doc">
+<nav class="toc" aria-label="User guide">
+<h4>Get started</h4>
+<a href="install.html">Install Glance</a>
+<a href="open-folder.html">Open a folder</a>
+<h4>Review</h4>
+<a href="review-changes.html">Review what changed</a>
+<a href="diffs.html">Read a diff</a>
+<a href="change-river.html">The Change river</a>
+<a href="line-history.html" aria-current="page">Line history (git blame)</a>
+<a href="go-to-definition.html">Go to Definition</a>
+<h4>Write</h4>
+<a href="editing.html">Write and edit code</a>
+<a href="search.html">Quick open and search</a>
+<a href="terminal-markdown.html">Terminal and Markdown</a>
+<a href="large-files.html">Huge files and logs</a>
+<h4>Commit</h4>
+<a href="commit.html">Stage, commit and discard</a>
+<a href="stash.html">Stash</a>
+<a href="merge-conflicts.html">Resolve merge conflicts</a>
+<a href="branches.html">Branches, pull and push</a>
+<h4>Reference</h4>
+<a href="shortcuts.html">All shortcuts</a>
+<a href="privacy-updates.html">Updates and privacy</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+</nav>
+<article>
+<div class="crumb"><a href="./">User guide</a> › Review</div>
+<h1>Line history (git blame)</h1>
+<p class="lede">See who last changed a line, and when, without leaving the code.</p>
+
+<h2>See a line's history</h2>
+<p>Click a line in a file. Faded text appears at the end of it, for example <i>Alex Kim, 2 days ago • Fix login redirect</i>. The short version also shows in the status bar.</p>
+<h2>See the full commit</h2>
+<p>Hover that text to see the author, email, exact date and time, the whole commit message, and the commit ID with a Copy button.</p>
+<h2>New lines</h2>
+<p>Lines that aren't committed yet say <b>Not committed yet</b>, so new code stands out from old.</p>
+<h2>Turn it off</h2>
+<p>Line history is on by default. Turn it off or on from <b>View › Line History</b>.</p>
+
+<div class="pager"><a href="change-river.html"><small>← Previous</small><b>The Change river</b></a><a class="next" href="go-to-definition.html"><small>Next →</small><b>Go to Definition</b></a></div>
+</article>
+</div>
+<footer class="site"><div class="wrap">
+  <span>Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a></span>
+  <span class="sp"></span>
+  <a href="../">Home</a><a href="./">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance">Glance on GitHub</a>
+</div></footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var t=b.parentNode.querySelector('code').textContent;navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)})})});
+</script>
+</body>
+</html>

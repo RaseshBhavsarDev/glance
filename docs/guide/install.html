@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Glance on Mac – free Git client and code editor</title>
+<meta name="description" content="Download Glance, drag it to Applications and allow it once. Why macOS asks, and the one command that fixes 'can't be opened'.">
+<link rel="canonical" href="https://raseshbhavsardev.github.io/glance/guide/install.html">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="stylesheet" href="../site.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Glance">
+<meta property="og:title" content="Install Glance on Mac – free Git client and code editor">
+<meta property="og:description" content="Download Glance, drag it to Applications and allow it once. Why macOS asks, and the one command that fixes 'can't be opened'.">
+<meta property="og:url" content="https://raseshbhavsardev.github.io/glance/guide/install.html">
+<meta property="og:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Install Glance on your Mac", "description": "Download Glance, drag it to Applications and allow it once. Why macOS asks, and the one command that fixes 'can't be opened'.", "url": "https://raseshbhavsardev.github.io/glance/guide/install.html", "about": {"@type": "SoftwareApplication", "name": "Glance"}, "author": {"@type": "Person", "name": "Rasesh Bhavsar"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Glance", "item": "https://raseshbhavsardev.github.io/glance/"}, {"@type": "ListItem", "position": 2, "name": "User guide", "item": "https://raseshbhavsardev.github.io/glance/guide/"}, {"@type": "ListItem", "position": 3, "name": "Install Glance", "item": "https://raseshbhavsardev.github.io/glance/guide/install.html"}]}]}</script>
+</head>
+<body>
+<div class="top"><nav>
+  <a class="brand" href="../"><img src="../img/icon.png" alt="">Glance</a>
+  <div class="links"><a href="../#features">Features</a><a href="./" aria-current="page">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance/releases">Release notes</a></div>
+  <span class="sp"></span>
+  <a href="https://github.com/RaseshBhavsarDev/glance" style="color:var(--mut);font-size:14px">GitHub</a>
+  <a class="btn primary sm" href="install.html">Download</a>
+</nav></div>
+<div class="doc">
+<nav class="toc" aria-label="User guide">
+<h4>Get started</h4>
+<a href="install.html" aria-current="page">Install Glance</a>
+<a href="open-folder.html">Open a folder</a>
+<h4>Review</h4>
+<a href="review-changes.html">Review what changed</a>
+<a href="diffs.html">Read a diff</a>
+<a href="change-river.html">The Change river</a>
+<a href="line-history.html">Line history (git blame)</a>
+<a href="go-to-definition.html">Go to Definition</a>
+<h4>Write</h4>
+<a href="editing.html">Write and edit code</a>
+<a href="search.html">Quick open and search</a>
+<a href="terminal-markdown.html">Terminal and Markdown</a>
+<a href="large-files.html">Huge files and logs</a>
+<h4>Commit</h4>
+<a href="commit.html">Stage, commit and discard</a>
+<a href="stash.html">Stash</a>
+<a href="merge-conflicts.html">Resolve merge conflicts</a>
+<a href="branches.html">Branches, pull and push</a>
+<h4>Reference</h4>
+<a href="shortcuts.html">All shortcuts</a>
+<a href="privacy-updates.html">Updates and privacy</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+</nav>
+<article>
+<div class="crumb"><a href="./">User guide</a> › Get started</div>
+<h1>Install Glance on your Mac</h1>
+<p class="lede">Glance is a 6 MB download. Installing takes about a minute, and you only do it once: updates arrive inside the app.</p>
+
+<h2>1. Download</h2>
+<p>Get the <code>.dmg</code> from the <a href="https://github.com/RaseshBhavsarDev/glance/releases/latest">latest release</a> on GitHub, open it and drag Glance into Applications.</p>
+<p class="muted">Glance needs macOS 11 or later on a Mac with Apple Silicon (M1 or newer). Intel Macs aren't supported yet.</p>
+<h2>2. Allow it once</h2>
+<p>Glance is free and open source, and it isn't notarized by Apple (that needs a paid developer account). So the first time you open it, macOS says Glance can't be opened. That's expected. Paste this into Terminal once:</p>
+<div class="cmd"><code>xattr -dr com.apple.quarantine /Applications/Glance.app</code><button type="button" data-copy>Copy</button></div>
+<p>Then open Glance from Applications as usual. macOS remembers, so you won't see the message again.</p>
+<div class="tip"><b>Why this is safe</b> · The command only removes the "downloaded from the internet" flag from Glance itself. It doesn't change any setting on your Mac. Every line of Glance's code is <a href="https://github.com/RaseshBhavsarDev/glance">public on GitHub</a>, and the releases are built there in the open.</div>
+<h2>3. Updates</h2>
+<p>When a new version is out, a quiet banner appears in Glance. Choose <b>Install</b>, <b>Remind me later</b> or <b>Skip this version</b>. Updates are signed, and Glance refuses any update that isn't signed with the project's key. Updates installed this way don't need the command again. You can also check any time from <b>Glance › Check for Updates…</b></p>
+
+<div class="pager"><a href="./"><small>← Back to</small><b>User guide</b></a><a class="next" href="open-folder.html"><small>Next →</small><b>Open a folder</b></a></div>
+</article>
+</div>
+<footer class="site"><div class="wrap">
+  <span>Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a></span>
+  <span class="sp"></span>
+  <a href="../">Home</a><a href="./">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance">Glance on GitHub</a>
+</div></footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var t=b.parentNode.querySelector('code').textContent;navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)})})});
+</script>
+</body>
+</html>

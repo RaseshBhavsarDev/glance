@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightweight code editor for Mac – editing in Glance</title>
+<meta name="description" content="Multi-cursor, find and replace, folding, auto save, move lines and more in Glance, a fast, light code editor for Mac.">
+<link rel="canonical" href="https://raseshbhavsardev.github.io/glance/guide/editing.html">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="stylesheet" href="../site.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Glance">
+<meta property="og:title" content="Lightweight code editor for Mac – editing in Glance">
+<meta property="og:description" content="Multi-cursor, find and replace, folding, auto save, move lines and more in Glance, a fast, light code editor for Mac.">
+<meta property="og:url" content="https://raseshbhavsardev.github.io/glance/guide/editing.html">
+<meta property="og:image" content="https://raseshbhavsardev.github.io/glance/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Write and edit code", "description": "Multi-cursor, find and replace, folding, auto save, move lines and more in Glance, a fast, light code editor for Mac.", "url": "https://raseshbhavsardev.github.io/glance/guide/editing.html", "about": {"@type": "SoftwareApplication", "name": "Glance"}, "author": {"@type": "Person", "name": "Rasesh Bhavsar"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Glance", "item": "https://raseshbhavsardev.github.io/glance/"}, {"@type": "ListItem", "position": 2, "name": "User guide", "item": "https://raseshbhavsardev.github.io/glance/guide/"}, {"@type": "ListItem", "position": 3, "name": "Write and edit code", "item": "https://raseshbhavsardev.github.io/glance/guide/editing.html"}]}]}</script>
+</head>
+<body>
+<div class="top"><nav>
+  <a class="brand" href="../"><img src="../img/icon.png" alt="">Glance</a>
+  <div class="links"><a href="../#features">Features</a><a href="./" aria-current="page">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance/releases">Release notes</a></div>
+  <span class="sp"></span>
+  <a href="https://github.com/RaseshBhavsarDev/glance" style="color:var(--mut);font-size:14px">GitHub</a>
+  <a class="btn primary sm" href="install.html">Download</a>
+</nav></div>
+<div class="doc">
+<nav class="toc" aria-label="User guide">
+<h4>Get started</h4>
+<a href="install.html">Install Glance</a>
+<a href="open-folder.html">Open a folder</a>
+<h4>Review</h4>
+<a href="review-changes.html">Review what changed</a>
+<a href="diffs.html">Read a diff</a>
+<a href="change-river.html">The Change river</a>
+<a href="line-history.html">Line history (git blame)</a>
+<a href="go-to-definition.html">Go to Definition</a>
+<h4>Write</h4>
+<a href="editing.html" aria-current="page">Write and edit code</a>
+<a href="search.html">Quick open and search</a>
+<a href="terminal-markdown.html">Terminal and Markdown</a>
+<a href="large-files.html">Huge files and logs</a>
+<h4>Commit</h4>
+<a href="commit.html">Stage, commit and discard</a>
+<a href="stash.html">Stash</a>
+<a href="merge-conflicts.html">Resolve merge conflicts</a>
+<a href="branches.html">Branches, pull and push</a>
+<h4>Reference</h4>
+<a href="shortcuts.html">All shortcuts</a>
+<a href="privacy-updates.html">Updates and privacy</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+</nav>
+<article>
+<div class="crumb"><a href="./">User guide</a> › Write</div>
+<h1>Write and edit code</h1>
+<p class="lede">Glance is a fast editor with the tools you use every day, and nothing you have to manage.</p>
+
+<h2>Everyday editing</h2>
+<table class="keys">
+<tr><td>Select next match (multi-cursor)</td><td><kbd>⌘D</kbd></td></tr>
+<tr><td>Find / find and replace</td><td><kbd>⌘F</kbd> / <kbd>⌥⌘F</kbd></td></tr>
+<tr><td>Go to line</td><td><kbd>⌃G</kbd></td></tr>
+<tr><td>Toggle comment</td><td><kbd>⌘/</kbd></td></tr>
+<tr><td>Move line up / down</td><td><kbd>⌥↑</kbd> / <kbd>⌥↓</kbd></td></tr>
+<tr><td>Copy line up / down</td><td><kbd>⇧⌥↑</kbd> / <kbd>⇧⌥↓</kbd></td></tr>
+<tr><td>Delete line</td><td><kbd>⇧⌘K</kbd></td></tr>
+<tr><td>Indent / outdent</td><td><kbd>⌘]</kbd> / <kbd>⌘[</kbd></td></tr>
+<tr><td>Column selection</td><td><kbd>⌥⇧</kbd>-drag</td></tr>
+<tr><td>Undo / redo</td><td><kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd></td></tr>
+</table>
+<p>Brackets and quotes close themselves, and code folds from the arrows in the gutter.</p>
+<h2>Saving</h2>
+<p><kbd>⌘S</kbd> saves, <kbd>⌥⌘S</kbd> saves all. Turn on <b>File › Auto Save</b> to save a second after you stop typing. If another tool changes a file while you have unsaved edits, Glance asks before it overwrites anything.</p>
+<h2>Files and folders</h2>
+<p>Create a file with <kbd>⌘N</kbd>, or right-click in Explorer for New File, New Folder, Rename and Delete. Deleted files go to the Trash.</p>
+<h2>Read-only when you want it</h2>
+<p><b>View › Read-Only Mode</b> stops accidental edits while you read. <b>Open in Editor</b> hands a file to your usual editor.</p>
+<div class="tip"><b>On purpose</b> · Glance has no IntelliSense, debugger or extensions. That's how it stays a 6 MB download.</div>
+
+<div class="pager"><a href="go-to-definition.html"><small>← Previous</small><b>Go to Definition</b></a><a class="next" href="search.html"><small>Next →</small><b>Quick open and search</b></a></div>
+</article>
+</div>
+<footer class="site"><div class="wrap">
+  <span>Made by <a href="https://github.com/RaseshBhavsarDev">Rasesh Bhavsar</a> · <a href="https://github.com/RaseshBhavsarDev/glance/blob/main/LICENSE">MIT License</a></span>
+  <span class="sp"></span>
+  <a href="../">Home</a><a href="./">User guide</a><a href="https://github.com/RaseshBhavsarDev/glance">Glance on GitHub</a>
+</div></footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var t=b.parentNode.querySelector('code').textContent;navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)})})});
+</script>
+</body>
+</html>
