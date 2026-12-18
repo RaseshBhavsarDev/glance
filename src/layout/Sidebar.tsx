@@ -32,7 +32,7 @@ export function Sidebar() {
       {view === 'search' && <SearchView />}
       {view === 'scm' && <SourceControl />}
       {view === 'history' && <Suspense fallback={null}><HistoryView /></Suspense>}
-      <div className="sash" onMouseDown={onDown} onDoubleClick={() => useStore.getState().setSidebarWidth(300)} />
+      <div className="sash" onMouseDown={onDown} onDoubleClick={() => useStore.getState().setSidebarWidth(264)} />
     </aside>
   );
 }

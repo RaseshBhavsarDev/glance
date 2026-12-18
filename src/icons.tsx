@@ -1,4 +1,4 @@
-// Small inline-SVG icons in the spirit of VS Code codicons (16px grid, currentColor).
+// Small inline-SVG icons: 16px grid, 1.5px round stroke, currentColor (Glance 1.0 icon spec).
 import type { ReactNode } from 'react';
 
 function Svg({ size = 16, children, sw = 1.2 }: { size?: number; children: ReactNode; sw?: number }) {
@@ -11,7 +11,7 @@ function Svg({ size = 16, children, sw = 1.2 }: { size?: number; children: React
 }
 
 export const IconFiles = ({ size = 24 }: { size?: number }) => (
-  <Svg size={size} sw={1}>
+  <Svg size={size}>
     <path d="M5.5 3.5V2.5h5l3 3v7.5h-2" />
     <path d="M10.5 2.5v3h3" />
     <path d="M2.5 4.5h5l3 3v6h-8z" />
@@ -19,13 +19,13 @@ export const IconFiles = ({ size = 24 }: { size?: number }) => (
   </Svg>
 );
 export const IconSearch = ({ size = 24 }: { size?: number }) => (
-  <Svg size={size} sw={1}>
+  <Svg size={size}>
     <circle cx="9.5" cy="6.5" r="4" />
     <path d="M6.6 9.4 2.5 13.5" />
   </Svg>
 );
 export const IconScm = ({ size = 24 }: { size?: number }) => (
-  <Svg size={size} sw={1}>
+  <Svg size={size}>
     <circle cx="4.5" cy="3" r="1.5" />
     <circle cx="4.5" cy="13" r="1.5" />
     <circle cx="11.5" cy="5" r="1.5" />
@@ -113,7 +113,7 @@ export const IconCollapseAll = () => (
   </Svg>
 );
 export const IconFile = () => (
-  <Svg size={16} sw={1}>
+  <Svg size={16}>
     <path d="M9.5 1.5h-6v13h9v-10z" />
     <path d="M9.5 1.5v3h3" />
   </Svg>

@@ -16,3 +16,9 @@ export function languageFor(path: string): Promise<Extension | null> {
   }
   return p;
 }
+
+/** Display name of a file's language ("TypeScript", "Rust"…), or null. Synchronous: no grammar is loaded. */
+export function languageName(path: string): string | null {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  return LanguageDescription.matchFilename(languages, name)?.name ?? null;
+}

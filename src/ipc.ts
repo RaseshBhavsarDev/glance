@@ -259,6 +259,10 @@ export const api = {
   installFinderAction: () => call<void>('install_finder_action'),
   /** Folder handed over by Finder / the `glance` command for this window (once), or null. */
   takeOpenPath: () => invoke<string | null>('take_open_path'),
+  /** First run "Git found": e.g. "git version 2.45.1"; rejects with install advice. Quiet. */
+  gitVersion: () => invoke<string>('git_version'),
+  /** Clone into `parent`/<repo name>; resolves to the new folder. Quiet: the Clone sheet shows errors. */
+  cloneRepo: (url: string, parent: string) => invoke<string>('clone_repo', { url, parent }),
 };
 
 /** 1.0 history row. `time` is unix seconds; `refs` like "HEAD -> main", "origin/main", "tag: v1". */

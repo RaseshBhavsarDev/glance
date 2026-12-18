@@ -46,16 +46,16 @@ export function makeTheme(p: Palette): Extension {
     '.cm-panels.cm-panels-bottom': { borderTop: `1px solid ${p.panelBorder}` },
     '.cm-panel.cm-search': { padding: '6px 28px 6px 8px', fontFamily: 'var(--ui-font)', fontSize: '12px' },
     '.cm-panel input, .cm-textfield': {
-      backgroundColor: p.inputBg, color: p.fg, border: `1px solid ${p.inputBorder}`, borderRadius: '2px',
+      backgroundColor: p.inputBg, color: p.fg, border: `1px solid ${p.inputBorder}`, borderRadius: '6px',
       padding: '3px 6px', fontSize: '12px', outline: 'none',
     },
     '.cm-textfield:focus': { borderColor: p.accent },
     '.cm-button': {
       backgroundImage: 'none', backgroundColor: 'transparent', color: p.fg, border: `1px solid ${p.inputBorder}`,
-      borderRadius: '2px', fontSize: '12px', padding: '2px 8px',
+      borderRadius: '6px', fontSize: '12px', padding: '2px 8px',
     },
     '.cm-panel label': { fontSize: '12px' },
-    '.cm-tooltip': { backgroundColor: p.panelBg, border: `1px solid ${p.panelBorder}`, color: p.fg },
+    '.cm-tooltip': { backgroundColor: p.panelBg, border: `1px solid ${p.panelBorder}`, color: p.fg, borderRadius: '8px' },
     // Diff (VS Code diffEditor colours)
     '&.cm-merge-b .cm-changedLine, .cm-inlineChangedLine': { backgroundColor: p.insLine },
     '&.cm-merge-a .cm-changedLine, .cm-deletedChunk': { backgroundColor: p.delLine },
@@ -75,7 +75,7 @@ export function makeTheme(p: Palette): Extension {
     { tag: [t.controlKeyword, t.operatorKeyword], color: k.control },
     { tag: [t.string, t.special(t.string), t.character, t.docString], color: k.string },
     { tag: [t.number, t.integer, t.float, t.unit], color: k.number },
-    { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: k.comment },
+    { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: k.comment, fontStyle: 'italic' },
     { tag: [t.function(t.variableName), t.function(t.propertyName), t.macroName], color: k.func },
     { tag: [t.typeName, t.className, t.namespace, t.definition(t.typeName), t.standard(t.typeName)], color: k.type },
     { tag: [t.variableName, t.definition(t.variableName), t.labelName], color: k.variable },

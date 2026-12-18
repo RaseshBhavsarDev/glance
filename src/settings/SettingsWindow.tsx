@@ -125,8 +125,8 @@ const Check = () => (
 
 // ---- General ----
 
-function Integration({ title, code, sub, installed, where, action, onInstall }: {
-  title: string; code?: string; sub: ReactNode; installed: boolean | null; where: ReactNode;
+function Integration({ title, code, sub, installed, where, action, onInstall, isNew }: {
+  title: string; code?: string; sub: ReactNode; installed: boolean | null; where: ReactNode; isNew?: boolean;
   action: string; onInstall: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -138,7 +138,7 @@ function Integration({ title, code, sub, installed, where, action, onInstall }: 
   return (
     <Row
       tall
-      label={<>{title}{code && <code className="sw-code">{code}</code>}</>}
+      label={<>{title}{code && <code className="sw-code">{code}</code>}{isNew && <span className="sw-new">New</span>}</>}
       sub={err ? <span className="sw-err">{err}</span> : sub}
     >
       {installed && <span className="sw-ok"><Check />{where}</span>}
@@ -163,6 +163,7 @@ function General() {
           installed={st ? st.cliInstalled : null}
           where={<>Installed in <span className="sw-mono">/usr/local/bin</span></>}
           action="Install…"
+          isNew
           onInstall={async () => { await api.installCli(); await refresh(); }}
         />
         <Integration
@@ -171,6 +172,7 @@ function General() {
           installed={st ? st.finderInstalled : null}
           where="Added"
           action="Add"
+          isNew
           onInstall={async () => { await api.installFinderAction(); await refresh(); }}
         />
       </Grp>
@@ -191,9 +193,14 @@ function Editor() {
       <Sec>Font</Sec>
       <Grp>
         <Row label="Font size">
-          <select className="sw-pop" value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Font size">
-            {sizes.map((n) => <option key={n} value={n}>{n} pt{n === 12.5 ? ' (default)' : ''}</option>)}
-          </select>
+          <span className="sw-popwrap">
+            <select className="sw-pop" value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Font size">
+              {sizes.map((n) => <option key={n} value={n}>{n} pt{n === 12.5 ? ' (default)' : ''}</option>)}
+            </select>
+            <span className="sw-chev" aria-hidden="true">
+              <svg width="8" height="10" viewBox="0 0 8 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 3.5 4 1l2.5 2.5M1.5 6.5 4 9l2.5-2.5" /></svg>
+            </span>
+          </span>
         </Row>
         <SwitchRow k="wordWrap" label="Word wrap" />
       </Grp>
@@ -230,15 +237,22 @@ function Appearance() {
   ];
   return (
     <>
-      <Sec>Theme</Sec>
+      <Sec>Theme &amp; colour</Sec>
       <Grp>
-        <Row label="Theme" sub="System follows your Mac’s light or dark appearance." tall>
-          <div className="sw-seg" role="radiogroup" aria-label="Theme">
+        <div className="sw-row sw-theme-row">
+          <div className="sw-row-text">
+            <div className="sw-lab">Theme</div>
+            <div className="sw-sub">System follows your Mac’s light or dark appearance.</div>
+          </div>
+          <div className="sw-themes" role="radiogroup" aria-label="Theme">
             {opts.map((o) => (
-              <button key={o.v} role="radio" aria-checked={theme === o.v} className={theme === o.v ? 'on' : ''} onClick={() => setTheme(o.v)}>{o.label}</button>
+              <button key={o.v} role="radio" aria-checked={theme === o.v} className={`sw-thm${theme === o.v ? ' on' : ''}`} onClick={() => setTheme(o.v)}>
+                <span className={`sw-thumb ${o.v}`} aria-hidden="true"><span /><i /></span>
+                {o.label}
+              </button>
             ))}
           </div>
-        </Row>
+        </div>
       </Grp>
       <Footer>Code font size is in Editor.</Footer>
     </>

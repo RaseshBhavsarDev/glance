@@ -377,3 +377,47 @@ pub fn open_paths(app: &AppHandle, paths: Vec<PathBuf>) {
         }
     }
 }
+
+// ---- First run + Welcome ----
+
+/// "Git found": the version line (e.g. "git version 2.45.1"), or an error saying how to install it.
+#[tauri::command]
+pub async fn git_version() -> R<String> {
+    blocking(|| {
+        glance_core::git::resolve::check_git()?;
+        let dir = std::env::temp_dir();
+        Ok(glance_core::git::git(&dir).arg("--version").run_string()?.trim().to_string())
+    })
+    .await
+}
+
+/// Clone `url` into `parent`/<name>; returns the new folder (then opened like any folder).
+#[tauri::command]
+pub async fn clone_repo(url: String, parent: String) -> R<String> {
+    blocking(move || {
+        let url = url.trim().to_string();
+        if url.is_empty() || url.starts_with('-') || url.chars().any(char::is_whitespace) {
+            return Err("Enter a repository URL.".into());
+        }
+        let name = url.trim_end_matches('/').trim_end_matches(".git").rsplit(['/', ':']).next().unwrap_or("").to_string();
+        if name.is_empty() || name == "." || name == ".." {
+            return Err("Couldn't work out a folder name from that URL.".into());
+        }
+        let parent = PathBuf::from(parent);
+        if !parent.is_dir() {
+            return Err("Choose a folder to clone into.".into());
+        }
+        let dest = parent.join(&name);
+        if dest.exists() {
+            return Err(format!("{} already exists.", dest.display()));
+        }
+        glance_core::git::git(&parent)
+            .args(["clone", "--", &url])
+            .arg(&dest)
+            .network()
+            .timeout(std::time::Duration::from_secs(600))
+            .run_combined()?;
+        Ok(dest.to_string_lossy().into_owned())
+    })
+    .await
+}

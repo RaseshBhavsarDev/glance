@@ -38,7 +38,7 @@ export function TitleBar() {
           <span className="tb-chip" title="Files, search and editing work. Git features are off until you initialize a repository.">folder · no git</span>
         </div>
         <button className="tb-goto" onClick={() => setOverlay('quickOpen')} title="Go to File (⌘P)">
-          <IconSearch /><span>Go to file…</span><kbd>⌘P</kbd>
+          <IconSearch /><span>Go to file or command</span><kbd>⌘P</kbd>
         </button>
         <div className="tb-right" data-tauri-drag-region>
           <button className="tb-btn" onClick={() => void useStore.getState().initGit()} title="Run git init in this folder">
@@ -84,7 +84,7 @@ export function TitleBar() {
         )}
       </div>
       <button className="tb-goto" onClick={() => setOverlay('quickOpen')} title="Go to File (⌘P)">
-        <IconSearch /><span>Go to file…</span><kbd>⌘P</kbd>
+        <IconSearch /><span>Go to file or command</span><kbd>⌘P</kbd>
       </button>
       <div className="tb-right" data-tauri-drag-region>
         {syncing && <span className="tb-busy" aria-label="Syncing"><IconSync spin /></span>}

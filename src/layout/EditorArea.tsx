@@ -3,19 +3,30 @@ import { useStore, tabTitle, basename, dirname, type Tab } from '../store';
 import { api, ignore } from '../ipc';
 import { CodeView } from '../editor/CodeView';
 import { runDiffNav } from '../keybindings';
+import { useDiffCounter } from '../editor/diffCounter';
 import {
-  FileIcon, IconArrowDown, IconArrowUp, IconClose, IconGoToFile, IconInline, IconLinkExternal, IconLock, IconSplit,
+  FileIcon, IconArrowDown, IconArrowUp, IconChevronRight, IconClose, IconGoToFile, IconInline, IconLinkExternal, IconLock, IconSplit,
   IconUnlock,
 } from '../icons';
 import { keepMine, loadTheirs, overwrite, requestCloseTab, toggleAutoSave } from '../editing';
 import { CODE_TITLE, gitColorVar, statusMap } from '../views/git';
 import { agoShort, isLive, useNow } from '../live';
 import { MdActions, withMarkdown } from '../editor/markdownMode';
+import { fileIconDef } from '../fileIcons';
+import { languageName } from '../editor/languages';
 import { activeEditor, viewPaths } from '../editor/buffers';
 import { acceptAll, gotoConflict } from '../editor/mergeConflicts';
 import { saveAndStage } from '../views/merge';
 import { useStashUi } from '../views/stash';
 import { showHistory } from '../views/historyState';
+import { ArtNoFile } from '../views/EmptyArt';
+
+/** Shortcuts shown when no file is open (1.0 empty state). */
+const EMPTY_KEYS: [string, string[]][] = [
+  ['Go to file', ['⌘', 'P']], ['Search', ['⌘', '⇧', 'F']],
+  ['Changes', ['⌃', '⇧', 'G']], ['Terminal', ['⌃', '`']],
+  ['New file', ['⌘', 'N']], ['Toggle sidebar', ['⌘', 'B']],
+];
 
 // The merge view is only needed once a diff is opened; keep it out of the startup bundle.
 const DiffView = lazy(() => import('../editor/DiffView').then((m) => ({ default: m.DiffView })));
@@ -30,6 +41,13 @@ function openTabMenu(x: number, y: number, tab: Tab) {
     'sep',
     { label: 'Show File History', run: () => showHistory(tab.path), disabled: !git || tab.kind === 'stash' },
   ] } });
+}
+
+/** 1.0: small file-type label ("TS", "RS"…) in front of the tab name; a glyph when the type has no label. */
+function TabType({ path }: { path: string }) {
+  const d = fileIconDef(path);
+  if (!d.t) return <FileIcon name={path} />;
+  return <span className="tab-ft" style={{ color: d.c }} aria-hidden="true">{d.t}</span>;
 }
 
 function TabItem({ tab, active }: { tab: Tab; active: boolean }) {
@@ -49,7 +67,7 @@ function TabItem({ tab, active }: { tab: Tab; active: boolean }) {
       onDoubleClick={() => pinTab(tab.id)}
       onContextMenu={(e) => { e.preventDefault(); openTabMenu(e.clientX, e.clientY, tab); }}
     >
-      <FileIcon name={tab.path} />
+      <TabType path={tab.path} />
       <span className="tab-label" style={code ? { color: gitColorVar(code) } : undefined}>{tabTitle(tab)}</span>
       <button
         className="tab-close"
@@ -66,6 +84,7 @@ function TabItem({ tab, active }: { tab: Tab; active: boolean }) {
 
 function EditorActions({ tab }: { tab: Tab }) {
   const mode = useStore((s) => s.diffMode);
+  const count = useDiffCounter();
   const readOnly = useStore((s) => s.readOnly);
   const status = useStore((s) => s.status);
   const { toggleDiffMode, openFile, openDiff, toggleReadOnly } = useStore.getState();
@@ -80,11 +99,17 @@ function EditorActions({ tab }: { tab: Tab }) {
     <div className="editor-actions">
       {(tab.kind === 'diff' || tab.kind === 'commit') && (
         <>
-          <button className="icon-btn hb-icon" title="Previous Change (⇧F7)" aria-label="Previous Change" onClick={() => runDiffNav('prev')}><IconArrowUp /></button>
-          <button className="icon-btn hb-icon" title="Next Change (F7)" aria-label="Next Change" onClick={() => runDiffNav('next')}><IconArrowDown /></button>
-          <div className="seg" role="group" aria-label="Diff layout">
-            <button className={mode === 'unified' ? 'on' : ''} onClick={() => { if (mode !== 'unified') toggleDiffMode(); }}><IconInline /> Inline</button>
-            <button className={mode === 'split' ? 'on' : ''} onClick={() => { if (mode !== 'split') toggleDiffMode(); }}><IconSplit /> Split</button>
+          <div className="seg diff-seg" role="radiogroup" aria-label="Diff layout">
+            <button role="radio" aria-checked={mode === 'unified'} className={mode === 'unified' ? 'on' : ''} onClick={() => { if (mode !== 'unified') toggleDiffMode(); }}><IconInline /> Inline</button>
+            <button role="radio" aria-checked={mode === 'split'} className={mode === 'split' ? 'on' : ''} onClick={() => { if (mode !== 'split') toggleDiffMode(); }}><IconSplit /> Split</button>
+          </div>
+          <span className="diff-tb-sep" aria-hidden="true" />
+          <div className="diff-nav" role="group" aria-label="Changes">
+            <button className="icon-btn hb-icon" title="Previous Change (⇧F7)" aria-label="Previous Change" onClick={() => runDiffNav('prev')}><IconArrowUp /></button>
+            {count && count.total > 0 && (
+              <span className="diff-count" aria-live="polite" title="Current change of all changes">{count.index || '–'} of {count.total}</span>
+            )}
+            <button className="icon-btn hb-icon" title="Next Change (F7)" aria-label="Next Change" onClick={() => runDiffNav('next')}><IconArrowDown /></button>
           </div>
           <button className="hb-btn" title="Open File" onClick={() => openFile(tab.path, { preview: false })}><IconGoToFile /> Open file</button>
         </>
@@ -129,7 +154,10 @@ function FileHeader({ tab }: { tab: Tab }) {
     <div className="file-header">
       <div className="fh-title">
         <span className="fh-name">
-          {basename(tab.path)}
+          {dir && dir.split('/').map((seg, i) => (
+            <span key={i} className="fh-crumb">{seg}<IconChevronRight /></span>
+          ))}
+          <span className="fh-base">{basename(tab.path)}</span>
           {code && <span className="fh-code" style={{ color: gitColorVar(code) }}>{code}</span>}
           {isLive(at, now) && <span className="live-dot" title="Changed in the last minute" />}
           {tab.kind === 'file' && tab.content?.kind === 'tooLarge' && (
@@ -137,9 +165,9 @@ function FileHeader({ tab }: { tab: Tab }) {
           )}
         </span>
         <span className="fh-meta">
-          {[dir || 'repo root', where].filter(Boolean).join(' · ')}
-          {st && <> · <span className="add num">+{fmtCount(st.added)}</span> <span className="del num">−{fmtCount(st.removed)}</span></>}
-          {at != null && <> · changed {agoShort(at, now)}</>}
+          {where}
+          {st && <>{where ? ' · ' : ''}<span className="add num">+{fmtCount(st.added)}</span> <span className="del num">−{fmtCount(st.removed)}</span></>}
+          {at != null && <>{where || st ? ' · ' : ''}changed {agoShort(at, now)}</>}
         </span>
       </div>
       <EditorActions tab={tab} />
@@ -155,19 +183,21 @@ function EditorFooter() {
   const bigInfo = useStore((s) => s.bigInfo);
   const watchPaused = useStore((s) => s.watchPaused);
   const { toggleReadOnly, retryWatch } = useStore.getState();
+  const lang = useStore((s) => { const t = s.tabs.find((x) => x.id === s.activeId); return t && t.kind === 'file' ? languageName(t.path) : null; });
   return (
     <footer className="editor-footer">
+      {cursor && <span className="ef-item num">Ln {cursor.line}, Col {cursor.col}</span>}
+      {cursor && lang && <span className="ef-item">{lang}</span>}
+      {bigInfo && <span className="ef-item num">{bigInfo}</span>}
+      <span className="ef-spacer" />
       {watchPaused && <PausedButton reason={watchPaused} onRetry={retryWatch} />}
       {blameText && <span className="ef-item ef-blame" title="Last change to this line (View › Line History)">{blameText}</span>}
-      <span className="ef-spacer" />
       {autoSave && (
         <button className="ef-item" title="Auto Save is on (saves 1 s after you stop typing). Click to turn off." onClick={toggleAutoSave}>Auto Save</button>
       )}
       {readOnly && (
         <button className="ef-item ef-pill" title="Read-Only Mode: click to allow editing" onClick={toggleReadOnly}><IconLock /> Read-only</button>
       )}
-      {cursor && <span className="ef-item num">Ln {cursor.line}, Col {cursor.col}</span>}
-      {bigInfo && <span className="ef-item num">{bigInfo}</span>}
     </footer>
   );
 }
@@ -251,13 +281,12 @@ export function EditorArea() {
     return (
       <main className="editor-area">
         <div className="editor-empty">
-          <div className="watermark">
-            <div><span>Go to file</span><kbd>⌘P</kbd></div>
-            <div><span>Search</span><kbd>⇧⌘F</kbd></div>
-            <div><span>Changes</span><kbd>⌃⇧G</kbd></div>
-            <div><span>Toggle sidebar</span><kbd>⌘B</kbd></div>
-            <div><span>Terminal</span><kbd>⌃`</kbd></div>
-          </div>
+          <ArtNoFile />
+          <dl className="ee-keys">
+            {EMPTY_KEYS.map(([label, keys]) => (
+              <div key={label}><dt>{label}</dt><dd>{keys.map((k) => <kbd key={k}>{k}</kbd>)}</dd></div>
+            ))}
+          </dl>
         </div>
         <EditorFooter />
       </main>

@@ -1,19 +1,19 @@
-// Glance "Review Desk" light (M12): white ground, calm token colours, blue accent.
+// Glance 1.0 "Quiet precision" light: SPEC syntax tokens (k/f/s/t/c/n/p).
 import { makeTheme } from './theme-factory';
 
 export const lightTheme = makeTheme({
   dark: false,
-  bg: '#ffffff', fg: '#3a3b42', gutterFg: '#a7a9b2', gutterActiveFg: '#3a3b42',
-  selection: 'rgba(37,99,235,0.20)', selectionInactive: 'rgba(37,99,235,0.10)', lineHighlight: '#f1f1f4', cursor: '#16171b',
+  bg: '#ffffff', fg: '#3a3b42', gutterFg: '#a9abb3', gutterActiveFg: '#3a3b42',
+  selection: 'rgba(37,99,235,0.20)', selectionInactive: 'rgba(37,99,235,0.10)', lineHighlight: 'rgba(0,0,0,0.04)', cursor: '#111216',
   matchBg: 'rgba(183,121,31,0.20)', matchSelectedBg: 'rgba(183,121,31,0.40)', foldBg: 'rgba(37,99,235,0.08)',
-  panelBg: '#f7f7f9', panelBorder: '#e4e4ea', inputBg: '#ffffff', inputBorder: '#dcdce3', accent: '#2563eb',
-  insLine: 'rgba(31,157,92,0.09)', insText: 'rgba(31,157,92,0.20)',
-  delLine: 'rgba(214,54,74,0.08)', delText: 'rgba(214,54,74,0.18)',
-  gutterIns: '#1f9d5c', gutterDel: '#d6364a',
+  panelBg: '#ffffff', panelBorder: 'rgba(0,0,0,0.12)', inputBg: '#ffffff', inputBorder: 'rgba(0,0,0,0.12)', accent: '#2563eb',
+  insLine: 'rgba(26,127,75,0.08)', insText: 'rgba(26,127,75,0.20)',
+  delLine: 'rgba(198,40,55,0.07)', delText: 'rgba(198,40,55,0.18)',
+  gutterIns: '#1a7f4b', gutterDel: '#c62837',
   tok: {
-    keyword: '#0e7490', control: '#0e7490', string: '#1f7a46', number: '#b4540a', comment: '#8a8d97',
-    func: '#1d4ed8', type: '#9a5b00', variable: '#3a3b42', constant: '#b4540a', property: '#4b5563',
-    regexp: '#c2410c', tag: '#0e7490', attr: '#9a5b00', operator: '#6b6e78', punctuation: '#6b6e78',
-    heading: '#1d4ed8', link: '#1d4ed8', invalid: '#d6364a', escape: '#9a5b00', meta: '#6b6e78',
+    keyword: '#0b7285', control: '#0b7285', string: '#2e7d32', number: '#c2410c', comment: '#80838d',
+    func: '#1d4ed8', type: '#b45309', variable: '#3a3b42', constant: '#c2410c', property: '#4b5563',
+    regexp: '#c2410c', tag: '#0b7285', attr: '#b45309', operator: '#5f626c', punctuation: '#5f626c',
+    heading: '#1d4ed8', link: '#1d4ed8', invalid: '#c62837', escape: '#b45309', meta: '#5f626c',
   },
 });

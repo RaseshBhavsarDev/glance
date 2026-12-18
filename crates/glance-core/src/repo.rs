@@ -11,6 +11,8 @@ pub fn is_git(root: &Path) -> bool {
 /// Resolve the folder to open. Inside a git repo → the repo's top level. Otherwise (or when git
 /// isn't installed) → the folder itself, opened as a plain folder with git features off.
 pub fn open(path: &Path) -> Result<(PathBuf, RepoInfo), String> {
+    // A file (e.g. dropped on the Welcome screen) opens its folder.
+    let path = match path.parent() { Some(p) if path.is_file() => p, _ => path };
     if !path.is_dir() {
         return Err(format!("Not a folder: {}", path.display()));
     }

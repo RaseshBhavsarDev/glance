@@ -3,6 +3,7 @@ import { useStore, basename, dirname } from '../store';
 import { api, type SearchFile, type SearchMatch, type SearchOpts } from '../ipc';
 import { FileIcon, IconChevronRight } from '../icons';
 import { ROW_HEIGHT, useWindow } from './useWindow';
+import { ArtNoResults } from './EmptyArt';
 
 const MAX_RENDERED_MATCHES = 2000;
 type Row = { f: SearchFile; m: SearchMatch | null };
@@ -107,11 +108,20 @@ export function SearchView() {
         </div>
       </div>
       {loading && <div className="progress-bar" />}
-      {result && (
+      {result && total === 0 && (
+        <div className="empty-state compact">
+          <ArtNoResults />
+          <div className="es-title">No results for ‘{query}’</div>
+          <p className="es-text">
+            {opts.caseSensitive || opts.wholeWord || opts.regex
+              ? 'Check the spelling, or turn off Match Case, Whole Word or Regex.'
+              : 'Check the spelling, or try a shorter part of the name.'}
+          </p>
+        </div>
+      )}
+      {result && total > 0 && (
         <div className="search-summary">
-          {total === 0
-            ? 'No results found.'
-            : `${total} result${total === 1 ? '' : 's'} in ${result.files.length} file${result.files.length === 1 ? '' : 's'}`}
+          {`${total} result${total === 1 ? '' : 's'} in ${result.files.length} file${result.files.length === 1 ? '' : 's'}`}
           {result.truncated && ' — results truncated, refine your search'}
         </div>
       )}

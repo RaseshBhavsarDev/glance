@@ -15,12 +15,31 @@ interface GitUi {
   draft: string;
   identity: Identity | null;
   needIdentity: PendingCommit | null;
+  /** "Set for this repo only…" from the identity popover: the per-repo form without a pending commit. */
+  identityForm: boolean;
   /** How the branch picker opens: switch (default) or straight into "new branch name". */
   branchMode: 'switch' | 'create';
 }
 export const useGit = create<GitUi>(() => ({
-  fetching: false, amend: false, draft: '', identity: null, needIdentity: null, branchMode: 'switch',
+  fetching: false, amend: false, draft: '', identity: null, needIdentity: null, identityForm: false, branchMode: 'switch',
 }));
+
+// ---- Commit message: Subject + Body (one string in the store, so drafts/amend/undo keep working) ----
+/** Split a message into its subject (first line) and body (after the blank separator line). */
+export function splitMessage(m: string): { subject: string; body: string } {
+  const i = m.indexOf('\n');
+  if (i < 0) return { subject: m, body: '' };
+  const rest = m.slice(i + 1);
+  return { subject: m.slice(0, i), body: rest.startsWith('\n') ? rest.slice(1) : rest };
+}
+/** Join while editing (keeps the body as typed). */
+export const joinMessage = (subject: string, body: string) => (body ? `${subject}\n\n${body}` : subject);
+/** What is sent to git: subject + "\n\n" + body, trimmed; no body when it's empty. */
+export function finalMessage(m: string): string {
+  const { subject: s, body: b } = splitMessage(m);
+  const subj = s.trim(), body = b.replace(/^\s*\n/, '').replace(/\s+$/, '');
+  return body.trim() ? `${subj}\n\n${body}` : subj;
+}
 
 const subject = (m: string) => {
   const s = m.trim().split('\n')[0];
@@ -92,6 +111,20 @@ export async function undoLastCommit() {
 // ---- Identity (read-only, except the per-repo fix after a failed commit) ----
 export async function loadIdentity() {
   try { useGit.setState({ identity: await api.gitIdentity() }); } catch { useGit.setState({ identity: null }); }
+}
+
+/** Open this repo's .git/config in an editor tab (a plain repo-relative path; reveal in Finder as a fallback). */
+export function openRepoGitConfig() {
+  const s = useStore.getState();
+  if (!s.repo?.git) return;
+  try { s.openFile('.git/config', { preview: false }); } catch { void api.revealInFinder('.git/config').catch(() => {}); }
+}
+
+export async function copyIdentity() {
+  const id = useGit.getState().identity;
+  if (!id?.name || !id.email) return;
+  try { await navigator.clipboard.writeText(`${id.name} <${id.email}>`); useStore.getState().toast('Copied identity', 'info'); }
+  catch { useStore.getState().toast('Could not copy to the clipboard', 'error'); }
 }
 
 // ---- Branches ----

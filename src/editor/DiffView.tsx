@@ -14,7 +14,22 @@ import { EditorMessage, formatSize } from './Message';
 import { diffNav, runDiffNav } from '../keybindings';
 import { goToDefinition } from './goToDefinition';
 import { changeRiver, marksFromChunks } from './changeRiver';
-import { StageActions } from './StageActions';
+import { StageActions, writeIndex } from './StageActions';
+import { clearTicks, hunkRows, picksFor, refreshAllRows, rowContext, tickedLines, type HunkCtl } from './hunkRows';
+import { hasPicks } from './lineStaging';
+import { setDiffCounter } from './diffCounter';
+
+/** Change the cursor is on (chunks starting at or before it) of the total, for the toolbar. */
+function publishCounter(v: { a: EditorView | null; b: EditorView } | null) {
+  if (!v) return;
+  const view = v.a?.hasFocus ? v.a : v.b;
+  const r = getChunks(view.state);
+  if (!r) return;
+  const head = view.state.selection.main.head, onA = r.side === 'a';
+  let index = 0;
+  for (const c of r.chunks) { if ((onA ? c.fromA : c.fromB) <= head) index++; else break; }
+  setDiffCounter({ index, total: r.chunks.length });
+}
 
 function textOf(r: ReadResult): string | null {
   if (r.kind === 'text') return r.content;
@@ -80,6 +95,23 @@ function Merge({ tab, diff, a, b, mode }: { tab: Tab; diff: DiffSides; a: string
   const conflicted = useStore((s) => !!s.status?.unstaged.some((c) => c.path === tab.path && c.code === '!'));
   const canStage = tab.kind === 'diff' && !conflicted && !tab.dirty;
   latest.current = { version: tab.version, a, b, bufferBacked, path: tab.path };
+  // 1.0 hunk header rows + line checkboxes (hunkRows.ts); read live by the CodeMirror extension.
+  const busy = useRef(false);
+  const ctl = useRef<HunkCtl>({ staged: tab.staged, enabled: canStage, unified: mode === 'unified', views: () => views.current, act: () => {} }).current;
+  ctl.staged = tab.staged;
+  ctl.enabled = canStage;
+  ctl.act = (idx, onlyTicked) => {
+    const v = views.current;
+    const ctx = v && rowContext(v.a?.state ?? null, v.b.state);
+    if (!v || !ctx || !ctx.hunks[idx] || busy.current || !ctl.enabled) return;
+    const picks = picksFor(ctx, idx, tickedLines(v.a?.state), tickedLines(v.b.state), onlyTicked, v.unified);
+    if (!hasPicks(picks)) return;
+    v.a?.dispatch({ effects: clearTicks.of(null) });
+    v.b.dispatch({ effects: clearTicks.of(null) });
+    busy.current = true;
+    void writeIndex(ctx, picks, tab.path, diff, tab.staged).finally(() => { busy.current = false; });
+  };
+  useEffect(() => refreshAllRows(views.current), [canStage]);
 
   /** Apply the latest loaded content to the live views (the merge view re-diffs by itself). */
   const refresh = () => {
@@ -117,11 +149,13 @@ function Merge({ tab, diff, a, b, mode }: { tab: Tab; diff: DiffSides; a: string
     languageFor(tab.path).then((lang) => {
       if (!alive) return;
       const defA = goToDefinition(tab.origPath ?? tab.path), defB = goToDefinition(tab.path);
-      const stageListen = EditorView.updateListener.of(() => stagePing.current());
-      const base: Extension[] = [readOnlyViewer({ activeLine: false }), themeFor(dark), chunkKeys, stageListen, lang ?? [], defA];
+      const stageListen = EditorView.updateListener.of(() => { stagePing.current(); publishCounter(views.current); });
+      ctl.unified = mode === 'unified';
+      const rows = hunkRows(ctl);
+      const base: Extension[] = [readOnlyViewer({ activeLine: false }), themeFor(dark), chunkKeys, stageListen, rows, lang ?? [], defA];
       const bExt: Extension[] = bufferBacked
         ? [viewer({ activeLine: false }), editingSupport(), editable ? [] : readOnlyFacets(), themeFor(dark),
-          chunkKeys, stageListen, lang ?? [], editTracker, focusTracker, defB]
+          chunkKeys, stageListen, rows, lang ?? [], editTracker, focusTracker, defB]
         : [...base.slice(0, -1), defB];
       if (mode === 'split') {
         // M21 change river on the right side; the split view scrolls its outer element.
@@ -142,6 +176,8 @@ function Merge({ tab, diff, a, b, mode }: { tab: Tab; diff: DiffSides; a: string
         views.current = { a: mv.a, b: mv.b, unified: false, version: tab.version };
         if (bufferBacked) { viewPaths.set(mv.b, tab.path); activeEditor.view = mv.b; }
         refresh();
+        refreshAllRows(views.current);
+        publishCounter(views.current);
         diffNav.next = () => { goToNextChunk(mv.b); mv.b.focus(); };
         diffNav.prev = () => { goToPreviousChunk(mv.b); mv.b.focus(); };
         destroy = () => mv.destroy();
@@ -161,6 +197,8 @@ function Merge({ tab, diff, a, b, mode }: { tab: Tab; diff: DiffSides; a: string
         views.current = { a: null, b: view, unified: true, version: tab.version };
         if (bufferBacked) { viewPaths.set(view, tab.path); activeEditor.view = view; }
         refresh();
+        refreshAllRows(views.current);
+        publishCounter(views.current);
         diffNav.next = () => { goToNextChunk(view); view.focus(); };
         diffNav.prev = () => { goToPreviousChunk(view); view.focus(); };
         destroy = () => view.destroy();
@@ -180,6 +218,7 @@ function Merge({ tab, diff, a, b, mode }: { tab: Tab; diff: DiffSides; a: string
         useStore.getState().saveScroll(tab.id, scroller.scrollTop, scroller.scrollLeft);
       }
       diffNav.next = diffNav.prev = null;
+      setDiffCounter(null);
       if (views.current && activeEditor.view === views.current.b) activeEditor.view = null;
       views.current = null;
       destroy();

@@ -267,7 +267,7 @@ function newTab(kind: Tab['kind'], path: string, staged: boolean, origPath: stri
 }
 
 const initialDiffMode: DiffMode = ls.get('glance.diffMode') === 'unified' ? 'unified' : 'split';
-const initialWidth = Number(ls.get('glance.sidebarWidth')) || 300;
+const initialWidth = Number(ls.get('glance.sidebarWidth')) || 264;
 
 /** Drop the buffer of `path` once no loaded editable tab uses it any more. */
 function releaseBuf(tabs: Tab[], path: string) {

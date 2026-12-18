@@ -193,6 +193,8 @@ pub fn run() {
             v1::install_cli,
             v1::install_finder_action,
             v1::take_open_path,
+            v1::git_version,
+            v1::clone_repo,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Glance")

@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { agoShort, anyRecent, isLive, useNow } from '../live';
 import { useStore, basename, dirname, ls } from '../store';
+import { ArtClean, ArtNoGit } from './EmptyArt';
 import { api, errText, isMissingIdentity, type Change, type LineStat } from '../ipc';
 import { ContextMenu } from '../overlays/ContextMenu';
-import { loadIdentity, setAmend, undoLastCommit, useGit, type PendingCommit } from '../gitActions';
+import { copyIdentity, finalMessage, joinMessage, loadIdentity, openRepoGitConfig, setAmend, splitMessage, undoLastCommit, useGit, type PendingCommit } from '../gitActions';
 import {
   FileIcon, IconCheck, IconChevronDown, IconChevronRight, IconDiscard, IconGoToFile, IconMinus, IconPlus, IconRefresh,
 } from '../icons';
@@ -118,7 +119,7 @@ async function confirmDiscard(changes: Change[]) {
 async function doCommit(push = false): Promise<boolean> {
   const s = useStore.getState();
   const st = s.status;
-  const message = s.commitMessage;
+  const message = finalMessage(s.commitMessage);
   const amend = useGit.getState().amend && !!st?.hasCommits && !st?.op;
   if (!st) return false;
   // M18: a rebase continues with each commit's own message.
@@ -128,6 +129,7 @@ async function doCommit(push = false): Promise<boolean> {
     return false;
   }
   if (!message.trim()) { s.toast('Please provide a commit message.', 'info'); return false; }
+  if (!splitMessage(message).subject.trim()) { s.toast('Please provide a commit subject.', 'info'); return false; }
   if (conflictPaths(st).length) { s.toast('Resolve the files with conflicts and stage them first.', 'info'); return false; }
   let stageAll = false;
   // A merge may be committed with nothing staged (e.g. every conflict resolved to "current").
@@ -171,7 +173,7 @@ async function performCommit(p: PendingCommit): Promise<boolean> {
 }
 
 const CODE_LABEL: Record<Change['code'], string> = {
-  M: 'MODIFIED', A: 'ADDED', D: 'DELETED', R: 'RENAMED', C: 'COPIED', T: 'TYPE', U: 'NEW', '!': 'CONFLICT',
+  M: 'M', A: 'A', D: 'D', R: 'R', C: 'C', T: 'T', U: 'U', '!': '!',
 };
 
 /** Pinned commit box at the bottom of the Changes view. */
@@ -182,21 +184,28 @@ function Composer() {
   const setMessage = useStore((s) => s.setCommitMessage);
   const amend = useGit((g) => g.amend);
   const needIdentity = useGit((g) => g.needIdentity);
+  const identityForm = useGit((g) => g.identityForm);
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
-  // Grow with wrapped text (not just newlines), up to ~8 lines, then scroll.
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const { subject, body } = splitMessage(message);
+  const subjLen = subject.trim().length;
+  // Grow with wrapped text (not just newlines), then scroll: subject up to 3 lines, body up to 8.
   useLayoutEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    const max = 8 * 19 + 4;
-    el.style.height = `${Math.min(Math.max(el.scrollHeight, 38), max)}px`;
-    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+    const fit = (el: HTMLTextAreaElement | null, minH: number, lines: number) => {
+      if (!el) return;
+      el.style.height = 'auto';
+      const max = lines * 18 + 12;
+      el.style.height = `${Math.min(Math.max(el.scrollHeight, minH), max)}px`;
+      el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+    };
+    fit(boxRef.current, 30, 3);
+    fit(bodyRef.current, 30, 8);
   }, [message]);
   // A new repo: fresh amend state, and re-read who commits here.
   useEffect(() => {
-    useGit.setState({ amend: false, draft: '', needIdentity: null });
+    useGit.setState({ amend: false, draft: '', needIdentity: null, identityForm: false });
     void loadIdentity();
   }, [root]);
   const branch = status?.branch ?? status?.head ?? 'HEAD';
@@ -226,11 +235,22 @@ function Composer() {
     try { await doCommit(push); } finally { setBusy(false); }
   };
   const canCommit = !busy && conflicted === 0 && (total > 0 || !!op || amending);
+  // ⌘↵ commit, ⌘⇧↵ commit & push; Enter in Subject moves to Body.
+  const onKey = (inSubject: boolean) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    if (e.metaKey || e.ctrlKey) {
+      e.preventDefault();
+      if (e.shiftKey && !rebase) { if (canCommit) void commit(true); } else void commit();
+    } else if (inSubject) {
+      e.preventDefault();
+      const el = bodyRef.current;
+      if (el) { el.focus(); el.setSelectionRange(0, 0); }
+    }
+  };
 
   return (
     <div className="composer">
       <div className="composer-head">
-        <label className="composer-label" htmlFor="commit-msg">Commit message <span className="dim">· on {branch}</span></label>
         {!rebase && (
           <label className={`amend-toggle${canAmend ? '' : ' disabled'}`} title={canAmend ? 'Rewrite the last commit with the staged changes and this message' : 'There is no commit to amend'}>
             <input type="checkbox" role="switch" checked={amending} disabled={!canAmend} onChange={(e) => void setAmend(e.target.checked)} />
@@ -238,29 +258,50 @@ function Composer() {
             Amend last commit
           </label>
         )}
-      </div>
-      <textarea
-        id="commit-msg"
-        ref={boxRef}
-        className="commit-input"
-        placeholder={rebase ? 'Each commit keeps its own message' : 'Describe what changed'}
-        disabled={rebase}
-        value={rebase ? '' : message}
-        rows={2}
-        spellCheck={false}
-        onChange={(e) => setMessage(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            if (e.shiftKey && !rebase) { if (canCommit) void commit(true); } else void commit();
-          }
-        }}
-      />
-      {needIdentity && <IdentityForm pending={needIdentity} />}
-      <div className="composer-row">
-        <span className="dim num">
-          {conflicted > 0 ? `${conflicted} unresolved` : `${staged} of ${total} staged`}
+        <span className="composer-label num">
+          on {branch} · {conflicted > 0 ? `${conflicted} unresolved` : `${staged} of ${total} staged`}
         </span>
+      </div>
+      <div className={`commit-fields${rebase ? ' disabled' : ''}`}>
+        <div className="commit-subject-wrap">
+          <textarea
+            id="commit-msg"
+            ref={boxRef}
+            className="commit-input commit-subject"
+            aria-label="Commit subject"
+            placeholder={rebase ? 'Each commit keeps its own message' : 'Summary of what changed'}
+            disabled={rebase}
+            value={rebase ? '' : subject}
+            rows={1}
+            spellCheck={false}
+            onChange={(e) => {
+              // Single line: a pasted multi-line message splits into subject and body.
+              const v = e.target.value;
+              if (v.includes('\n')) {
+                const p = splitMessage(v);
+                setMessage(joinMessage(p.subject, p.body || body));
+              } else setMessage(joinMessage(v, body));
+            }}
+            onKeyDown={onKey(true)}
+          />
+          {!rebase && <span className={`commit-count num${subjLen > 72 ? ' over' : subjLen > 50 ? ' warn' : ''}`} aria-hidden="true">{subjLen}/50</span>}
+        </div>
+        {!rebase && (
+          <textarea
+            ref={bodyRef}
+            className="commit-body"
+            aria-label="Commit body"
+            placeholder="Body (optional)"
+            value={body}
+            rows={2}
+            spellCheck={false}
+            onChange={(e) => setMessage(joinMessage(subject, e.target.value))}
+            onKeyDown={onKey(false)}
+          />
+        )}
+      </div>
+      {needIdentity ? <IdentityForm pending={needIdentity} /> : identityForm && !rebase && <IdentityForm pending={null} />}
+      <div className="composer-row">
         <span className="commit-split">
           <button
             className="btn primary commit-btn"
@@ -306,23 +347,71 @@ const SCOPE_HINT: Record<string, string> = {
   system: 'From the system Git config',
 };
 
-/** "Committing as Name <email>" — read-only; Glance never sets a global identity. */
+/** "Committing as Name <email>": click for where it comes from. Glance never sets a global identity. */
 function IdentityLine() {
   const id = useGit((g) => g.identity);
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (!wrapRef.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    document.addEventListener('mousedown', onDown, true);
+    document.addEventListener('keydown', onKey, true);
+    return () => { document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); };
+  }, [open]);
   if (!id) return null;
-  if (!id.name || !id.email) {
-    return <div className="identity-line missing" title="Git will refuse to commit until this repository has a name and email.">No Git identity for this repo</div>;
-  }
+  const has = !!id.name && !!id.email;
   const local = id.scope === 'local' || id.scope === 'worktree';
+  const from = !has ? 'No name or email is set for this repo' : id.scope ? SCOPE_HINT[id.scope] ?? `From ${id.scope} Git config` : 'From Git config';
+  const act = (f: () => void) => () => { setOpen(false); f(); };
   return (
-    <div className="identity-line" title={id.scope ? SCOPE_HINT[id.scope] ?? `From ${id.scope} Git config` : undefined}>
-      Committing as <span className="identity-name">{id.name}</span> &lt;{id.email}&gt;{local && <span className="identity-scope"> (repo)</span>}
+    <div ref={wrapRef} className="identity-wrap">
+      <button
+        type="button"
+        className={`identity-line${has ? '' : ' missing'}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={from}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <svg className="il-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.5" /><path d="M10.5 8v1a1.75 1.75 0 0 0 3.5 0V8a6 6 0 1 0-2.4 4.8" /></svg>
+        {has
+          ? <span className="il-text">Committing as <span className="identity-name">{id.name}</span> &lt;{id.email}&gt;{local && <span className="identity-scope"> (repo)</span>}</span>
+          : <span className="il-text">No Git identity for this repo</span>}
+      </button>
+      {open && (
+        <div className="identity-pop" role="dialog" aria-label="Commit identity">
+          <div className="ip-head">
+            {has ? <>
+              <div className="ip-name">{id.name}</div>
+              <div className="ip-email">&lt;{id.email}&gt;</div>
+            </> : <div className="ip-name">No identity</div>}
+            <div className="ip-from">{from}</div>
+          </div>
+          <div className="ip-sep" />
+          <button type="button" className="ip-item" onClick={act(openRepoGitConfig)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.75h5.5L13 5.25v9H4z" /><path d="M9.25 1.75v3.75H13" /></svg>
+            Open this repo’s Git config
+          </button>
+          <button type="button" className="ip-item" disabled={!has} onClick={act(() => void copyIdentity())}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.25" y="5.25" width="8" height="8" rx="1.5" /><path d="M10.75 5.25v-1.5a1.5 1.5 0 0 0-1.5-1.5h-5a1.5 1.5 0 0 0-1.5 1.5v5a1.5 1.5 0 0 0 1.5 1.5h1.5" /></svg>
+            Copy identity
+          </button>
+          <button type="button" className="ip-item" onClick={act(() => useGit.setState({ identityForm: true }))}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5" /><path d="M3 13.5c.6-2.3 2.6-3.5 5-3.5s4.4 1.2 5 3.5" /></svg>
+            Set for this repo only…
+          </button>
+          <div className="ip-sep" />
+          <p className="ip-note">Glance never changes your user or system Git config.</p>
+        </div>
+      )}
     </div>
   );
 }
 
 /** Shown only after a commit failed for want of an identity. Writes this repo's .git/config, never the global one. */
-function IdentityForm({ pending }: { pending: PendingCommit }) {
+function IdentityForm({ pending }: { pending: PendingCommit | null }) {
   const id = useGit((g) => g.identity);
   const [name, setName] = useState(id?.name ?? '');
   const [email, setEmail] = useState(id?.email ?? '');
@@ -333,19 +422,24 @@ function IdentityForm({ pending }: { pending: PendingCommit }) {
     try {
       await api.setRepoIdentity(name.trim(), email.trim());
       await loadIdentity();
-      useGit.setState({ needIdentity: null });
-      await performCommit({ ...pending, message: useStore.getState().commitMessage || pending.message });
+      useGit.setState({ needIdentity: null, identityForm: false });
+      if (pending) await performCommit({ ...pending, message: finalMessage(useStore.getState().commitMessage) || pending.message });
     } catch { /* toasted */ } finally { setBusy(false); }
   };
   return (
-    <form className="identity-form" role="alert" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <div className="if-title">This repository has no name or email set</div>
-      <div className="if-sub">The commit didn’t go through. Add one for this repo.</div>
+    <form className="identity-form" role={pending ? 'alert' : undefined} onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <div className="if-head">
+        {pending && <svg className="if-warn" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.25 14.25 13.25H1.75z" /><path d="M8 6.5v3" /><path d="M8 11.5v.01" /></svg>}
+        <div>
+          <div className="if-title">{pending ? 'This repository has no name or email set' : 'Commit identity for this repo'}</div>
+          <div className="if-sub">{pending ? 'The commit didn’t go through. Add one for this repo.' : 'Used only for commits in this repository.'}</div>
+        </div>
+      </div>
       <label><span>Name</span><input className="if-input" value={name} placeholder="Name" autoFocus spellCheck={false} onChange={(e) => setName(e.target.value)} /></label>
       <label><span>Email</span><input className="if-input" type="email" value={email} placeholder="name@example.com" spellCheck={false} onChange={(e) => setEmail(e.target.value)} /></label>
       <div className="if-actions">
-        <button type="submit" className="btn primary" disabled={busy}>Save for this repo &amp; commit</button>
-        <button type="button" className="btn" onClick={() => useGit.setState({ needIdentity: null })}>Cancel</button>
+        <button type="submit" className="btn primary" disabled={busy}>{pending ? <>Save for this repo &amp; commit</> : 'Save for this repo'}</button>
+        <button type="button" className="btn" onClick={() => useGit.setState({ needIdentity: null, identityForm: false })}>Cancel</button>
       </div>
       <div className="if-note">Saved to this repo’s .git/config only. Your other repositories aren’t touched.</div>
     </form>
@@ -390,26 +484,21 @@ function LiveLine({ changes, now }: { changes: Change[]; now: number }) {
 }
 
 function NoGit() {
-  const repo = useStore((s) => s.repo);
   return (
     <div className="view scm-view">
       <div className="view-head"><div className="vh-row"><span className="vh-title">Changes</span></div></div>
-      <div className="scm-empty no-git">
-        <IconBranchLarge />
-        <div className="ng-title">{repo?.name} isn’t a Git repository</div>
-        <div className="dim">You can browse, search and edit files here. Initialize Git to track changes, review diffs and commit.</div>
-        <button className="btn primary" onClick={() => void useStore.getState().initGit()}>Initialize Git</button>
-        <div className="dim ng-hint">Or open a folder that already is one with ⌘O.</div>
+      <div className="empty-state">
+        <ArtNoGit />
+        <div className="es-title">This folder isn’t a Git repository</div>
+        <p className="es-text">Files, search, editing and terminal all work. Git features turn on after you initialize.</p>
+        <div className="es-actions">
+          <button className="es-btn primary" onClick={() => void useStore.getState().initGit()}>Initialize Git</button>
+        </div>
+        <p className="es-note">Or open a folder that already is one with ⌘O.</p>
       </div>
     </div>
   );
 }
-
-const IconBranchLarge = () => (
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-    <circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="8" r="2" /><path d="M6 7v10M18 10c0 4-6 4-12 7" />
-  </svg>
-);
 
 export function SourceControl() {
   const isGit = useStore((s) => s.repo?.git ?? true);
@@ -461,10 +550,13 @@ function GitChanges() {
         {status && status.staged.length > 0 && <Group title="Staged" changes={status.staged} staged mode={mode} now={now} />}
         {others.length > 0 && <Group title={status?.staged.length ? 'Not staged' : 'Changes'} changes={others} staged={false} mode={mode} now={now} />}
         {status && files === 0 && !status.op && (
-          <div className="scm-empty">
-            <IconCheck />
-            <div>Working tree clean</div>
-            <div className="dim">Edits made by any app show up here on their own.</div>
+          <div className="empty-state">
+            <ArtClean />
+            <div className="es-title">Working tree clean</div>
+            <p className="es-text">Nothing to commit. Edits you make<br />will show up here.</p>
+            {status.behind > 0 && (
+              <button className="es-btn" onClick={() => void useStore.getState().pull()}>Pull {status.behind}</button>
+            )}
           </div>
         )}
       </div>
@@ -485,7 +577,6 @@ function Group({ title, changes, staged, mode, now, merge = false }: { title: st
   });
   const paths = changes.map((c) => c.path);
   const key = (c: Change) => `${staged ? 'i' : 'w'}:${c.path}`;
-  const maxTotal = Math.max(1, ...changes.map((c) => (stats[key(c)]?.added ?? 0) + (stats[key(c)]?.removed ?? 0)));
   return (
     <div className={`scm-group${merge ? ' merge' : ''}`}>
       <div className="group-head" onClick={() => setOpen(!open)}>
@@ -507,15 +598,15 @@ function Group({ title, changes, staged, mode, now, merge = false }: { title: st
         ? <div className="scm-tree"><DirChildren node={tree} depth={0} staged={staged} collapsed={collapsed} toggle={toggleDir} /></div>
         : <div className="card-list">
             {[...changes].sort((a, b) => byName(a.path, b.path)).map((c) => (
-              <ChangeCard key={c.path} change={c} staged={staged} stat={stats[key(c)]} maxTotal={maxTotal} now={now} />
+              <ChangeCard key={c.path} change={c} staged={staged} stat={stats[key(c)]} now={now} />
             ))}
           </div>)}
     </div>
   );
 }
 
-function ChangeCard({ change, staged, stat, maxTotal, now }: {
-  change: Change; staged: boolean; stat: LineStat | undefined; maxTotal: number; now: number;
+function ChangeCard({ change, staged, stat, now }: {
+  change: Change; staged: boolean; stat: LineStat | undefined; now: number;
 }) {
   const active = useStore((s) => s.activeId === `diff:${staged ? 'i' : 'w'}:${change.path}`);
   const at = useStore((s) => s.changedAt[change.path]);
@@ -523,11 +614,9 @@ function ChangeCard({ change, staged, stat, maxTotal, now }: {
   const color = gitColorVar(change.code);
   const a = stat?.added ?? null;
   const d = stat?.removed ?? null;
-  const total = (a ?? 0) + (d ?? 0);
-  const width = total ? Math.max(6, Math.round((total / maxTotal) * 100)) : 0;
   const dir = dirname(change.path);
   const live = isLive(at, now);
-  const tip = `${change.origPath ? `${change.origPath} → ` : ''}${change.path} • ${CODE_TITLE[change.code]}`;
+  const tip = `${change.origPath ? `${change.origPath} → ` : ''}${change.path} • ${CODE_TITLE[change.code]}${at != null ? ` • changed ${agoShort(at, now)}` : ''}`;
   return (
     <div
       className={`change-card${active ? ' selected' : ''}${live ? ' live' : ''}`}
@@ -547,28 +636,13 @@ function ChangeCard({ change, staged, stat, maxTotal, now }: {
       >
         {staged && <IconCheck />}
       </button>
-      <div className="cc-main">
-        <div className="cc-top">
-          <FileIcon name={change.path} />
-          <span className={`cc-name${change.code === 'D' ? ' strike' : ''}`}>{basename(change.path)}</span>
-          <span className="cc-code" style={{ color }}>{CODE_LABEL[change.code]}</span>
-        </div>
-        <div className="cc-sub">
-          <span className="cc-dir">{change.origPath ? `from ${change.origPath}` : dir || 'repo root'}</span>
-          <span className="cc-stat num">
-            {a == null && d == null ? (stat ? 'binary' : '') : <><span className="add">+{a ?? 0}</span> <span className="del">−{d ?? 0}</span></>}
-          </span>
-        </div>
-        <div className="cc-bar-row">
-          <div className="cc-bar">
-            {total > 0 && <>
-              <span className="cc-bar-add" style={{ width: `${(width * (a ?? 0)) / total}%` }} />
-              <span className="cc-bar-del" style={{ width: `${(width * (d ?? 0)) / total}%` }} />
-            </>}
-          </div>
-          {at != null && <span className={`cc-when${live ? ' live' : ''}`}>{live && <span className="live-dot" />}{agoShort(at, now)}</span>}
-        </div>
-      </div>
+      <FileIcon name={change.path} />
+      <span className={`cc-name${change.code === 'D' ? ' strike' : ''}`}>{basename(change.path)}</span>
+      <span className="cc-dir">{change.origPath ? `from ${change.origPath}` : dir}</span>
+      <span className="cc-stat num">
+        {a == null && d == null ? (stat ? 'binary' : '') : <><span className="add">+{a ?? 0}</span><span className="del">−{d ?? 0}</span></>}
+      </span>
+      <span className="cc-code" style={{ color }} title={CODE_TITLE[change.code]}>{CODE_LABEL[change.code]}</span>
       <div className="cc-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
         <button className="icon-btn" title="Open File" aria-label="Open File" onClick={() => openFile(change.path, { preview: false })}><IconGoToFile /></button>
         {!staged && change.code !== '!' && <button className="icon-btn" title="Discard Changes" aria-label="Discard Changes" onClick={() => void confirmDiscard([change])}><IconDiscard /></button>}

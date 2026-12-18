@@ -93,8 +93,8 @@ export function BranchPicker() {
           key: (b.remote ? 'r:' : 'l:') + b.name,
           render: (
             <>
-              <span className="pi-icon"><IconBranch /></span>
-              <span className="pi-label">{b.name}</span>
+              <span className={`pi-icon${b.current ? ' pi-current' : ''}`}><IconBranch /></span>
+              <span className={`pi-label${b.current ? ' pi-current' : ''}`}>{b.name}</span>
               <span className="pi-desc">{b.current ? 'current' : b.remote ? 'remote branch' : ''}</span>
               {!b.remote && (
                 <span className="pi-row-actions">

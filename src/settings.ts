@@ -16,6 +16,8 @@ export const DEFAULTS = {
   autoSave: false,
   // Updates
   autoCheckUpdates: true,
+  // First run: the one-time setup sheet (src/Onboarding.tsx) sets this once dismissed
+  onboarded: false,
   // Shortcuts: command id → accelerator override
   keybindings: {} as Record<string, string>,
 };

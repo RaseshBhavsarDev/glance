@@ -7,6 +7,7 @@ import { useStore, basename, dirname } from '../store';
 import { FileIcon, IconClose, IconRefresh } from '../icons';
 import { gitColorVar, CODE_TITLE } from './git';
 import { useHistoryUi } from './historyState';
+import { ArtNoHistory } from './EmptyArt';
 import { ContextMenu, type MenuItem } from '../overlays/ContextMenu';
 
 const PAGE = 200;
@@ -127,7 +128,11 @@ export function HistoryView() {
       <div className="hist-list" role="list" aria-label="Commits" onScroll={onScroll}>
         {error && <div className="hist-msg">{error}</div>}
         {!error && !loading && list.length === 0 && (
-          <div className="hist-msg">{path ? 'No commits touch this file.' : 'No commits yet.'}</div>
+          <div className="empty-state compact">
+            <ArtNoHistory />
+            <div className="es-title">{path ? 'No commits touch this file' : 'No commits yet'}</div>
+            <p className="es-text">{path ? 'It hasn’t been committed yet. Commit it from Changes to start its history.' : 'Your first commit will show up here.'}</p>
+          </div>
         )}
         {list.map((c) => (
           <CommitRow
@@ -173,7 +178,13 @@ function CommitRow({ c, path, open, onToggle, onMenu }: {
         <span className="hr-meta num">{c.author} · {commitAge(c.time)} · <span className="mono">{c.short}</span></span>
         {ch.length > 0 && (
           <span className="hr-chips">
-            {ch.map((x) => <span key={x.kind + x.label} className={`hist-chip ${x.kind}`}>{x.label}</span>)}
+            {ch.map((x) => (
+              <span key={x.kind + x.label} className={`hist-chip ${x.kind}`}>
+                {x.kind === 'head' && <svg className="hc-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="5" cy="3.5" r="1.5" /><circle cx="5" cy="12.5" r="1.5" /><circle cx="11" cy="5" r="1.5" /><path d="M5 5v6M11 6.5c0 2.5-6 2-6 4.5" /></svg>}
+                {x.kind === 'tag' && <svg className="hc-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.2V3.5a1 1 0 0 1 1-1h4.7l5.3 5.3-5.7 5.7-5.3-5.3Z" /><circle cx="5.5" cy="5.5" r=".8" /></svg>}
+                {x.label}
+              </span>
+            ))}
           </span>
         )}
       </button>
