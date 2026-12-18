@@ -32,6 +32,11 @@ pub const IDS: &[&str] = &[
     "toggle-inline-blame",
     "undo",
     "redo",
+    // 1.0
+    "fetch",
+    "view-history",
+    "undo-last-commit",
+    "new-branch",
 ];
 
 fn item<R: Runtime>(app: &AppHandle<R>, id: &str, label: &str, accel: Option<&str>) -> tauri::Result<MenuItem<R>> {
@@ -47,6 +52,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         // Custom About (our own sheet with version, credit and link), like Pipelines.
         .item(&item(app, "about", "About Glance", None)?)
         .item(&item(app, "check-updates", "Check for Updates…", None)?)
+        .separator()
+        .item(&item(app, "settings", "Settings…", Some("CmdOrCtrl+,"))?)
         .separator()
         .services()
         .separator()
@@ -117,6 +124,14 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, "prev-change", "Previous Change", Some("Shift+F7"))?)
         .build()?;
 
+    let git = SubmenuBuilder::new(app, "Git")
+        .item(&item(app, "fetch", "Fetch", None)?)
+        .item(&item(app, "view-history", "Show History", Some("CmdOrCtrl+Shift+H"))?)
+        .item(&item(app, "new-branch", "New Branch…", None)?)
+        .separator()
+        .item(&item(app, "undo-last-commit", "Undo Last Commit", None)?)
+        .build()?;
+
     let window = SubmenuBuilder::new(app, "Window")
         .minimize()
         .maximize()
@@ -124,5 +139,5 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .bring_all_to_front()
         .build()?;
 
-    Menu::with_items(app, &[&app_menu, &file, &edit, &view, &go, &window])
+    Menu::with_items(app, &[&app_menu, &file, &edit, &view, &go, &git, &window])
 }

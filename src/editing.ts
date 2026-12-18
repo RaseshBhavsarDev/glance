@@ -214,11 +214,16 @@ export function runHistory(which: 'undo' | 'redo') {
 
 // ---- Setup ----
 
+/** Start (or stop) Auto Save timers for the current dirty buffers. */
+export function applyAutoSave(on: boolean) {
+  if (on) for (const p of dirtyBufPaths()) scheduleAutoSave(p);
+  else for (const p of [...autoTimers.keys()]) cancelAutoSave(p);
+}
+
 export function toggleAutoSave() {
   const s = useStore.getState();
   s.toggleAutoSave();
-  if (useStore.getState().autoSave) for (const p of dirtyBufPaths()) scheduleAutoSave(p);
-  else for (const p of [...autoTimers.keys()]) cancelAutoSave(p);
+  applyAutoSave(useStore.getState().autoSave);
   s.toast(`Auto Save ${useStore.getState().autoSave ? 'on' : 'off'}`, 'info');
 }
 

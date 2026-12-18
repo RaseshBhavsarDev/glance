@@ -1,6 +1,7 @@
 mod commands;
 mod menu;
 mod terminal;
+mod v1;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindowBuilder, WindowEvent};
@@ -14,7 +15,8 @@ fn focused_label(app: &AppHandle) -> Option<String> {
         .map(|(l, _)| l)
 }
 
-fn new_window(app: &AppHandle) {
+/// Returns the new window's label (1.0: Finder / CLI opens hand a folder to it).
+pub(crate) fn new_window(app: &AppHandle) -> Option<String> {
     let n = NEXT_WINDOW.fetch_add(1, Ordering::Relaxed);
     // Clone "main"'s config (overlay title bar, traffic lights, vibrancy, transparency, sizes)
     // so every window looks identical; only the label and position differ.
@@ -27,7 +29,7 @@ fn new_window(app: &AppHandle) {
         .cloned()
     else {
         eprintln!("new window: no \"main\" window config");
-        return;
+        return None;
     };
     cfg.label = format!("w{n}");
     cfg.create = true;
@@ -41,15 +43,18 @@ fn new_window(app: &AppHandle) {
         }
     }
     match WebviewWindowBuilder::from_config(app, &cfg).and_then(|b| b.build()) {
-        Ok(_) => {}
-        Err(e) => eprintln!("new window: {e}"),
+        Ok(_) => Some(cfg.label),
+        Err(e) => {
+            eprintln!("new window: {e}");
+            None
+        }
     }
 }
 
 /// Lets the welcome screen's "New Window" action reuse the menu's window factory.
 #[tauri::command]
 async fn new_window_cmd(app: AppHandle) {
-    new_window(&app);
+    let _ = new_window(&app);
 }
 
 pub fn run() {
@@ -60,11 +65,15 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(commands::AppState::default())
         .manage(terminal::Terminals::default())
+        .manage(v1::PendingOpen::default())
         .menu(menu::build)
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();
             match id {
-                "new-window" => new_window(app),
+                "new-window" => {
+                    let _ = new_window(app);
+                }
+                "settings" => v1::open_settings(app),
                 // Goes to the focused window, or to any window when none is focused
                 // (e.g. chosen right after the app comes to the front).
                 "about" | "check-updates" => {
@@ -164,6 +173,26 @@ pub fn run() {
             terminal::terminal_kill,
             terminal::terminal_busy,
             new_window_cmd,
+            v1::git_log,
+            v1::commit_files,
+            v1::commit_diff_sides,
+            v1::commit_message,
+            v1::undo_last_commit,
+            v1::set_index_content,
+            v1::branch_create,
+            v1::branch_rename,
+            v1::branch_delete,
+            v1::fetch,
+            v1::git_identity,
+            v1::set_repo_identity,
+            v1::settings_get,
+            v1::settings_update,
+            v1::settings_open_file,
+            v1::open_settings_cmd,
+            v1::integrations_status,
+            v1::install_cli,
+            v1::install_finder_action,
+            v1::take_open_path,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Glance")
@@ -177,6 +206,12 @@ pub fn run() {
             }
             // App exit kills every terminal session (no orphaned shells).
             RunEvent::Exit => app.state::<terminal::Terminals>().kill_everything(),
+            // 1.0: folders from Finder ("Open in Glance", Open With, Dock drop) and `glance`.
+            #[cfg(target_os = "macos")]
+            RunEvent::Opened { urls } => {
+                let paths = urls.into_iter().filter_map(|u| u.to_file_path().ok()).collect();
+                v1::open_paths(app, paths);
+            }
             _ => {}
         });
 }

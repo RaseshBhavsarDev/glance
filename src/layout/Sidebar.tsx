@@ -1,8 +1,11 @@
-import { useCallback } from 'react';
+import { Suspense, lazy, useCallback } from 'react';
 import { useStore } from '../store';
 import { Explorer } from '../views/Explorer';
 import { SearchView } from '../views/Search';
 import { SourceControl } from '../views/SourceControl';
+
+// 1.0 History: lazy, so nothing loads until the view is opened.
+const HistoryView = lazy(() => import('../views/History').then((m) => ({ default: m.HistoryView })));
 
 export function Sidebar() {
   const view = useStore((s) => s.sidebarView);
@@ -28,6 +31,7 @@ export function Sidebar() {
       {view === 'explorer' && <Explorer />}
       {view === 'search' && <SearchView />}
       {view === 'scm' && <SourceControl />}
+      {view === 'history' && <Suspense fallback={null}><HistoryView /></Suspense>}
       <div className="sash" onMouseDown={onDown} onDoubleClick={() => useStore.getState().setSidebarWidth(300)} />
     </aside>
   );

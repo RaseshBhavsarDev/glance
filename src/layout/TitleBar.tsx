@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { ContextMenu } from '../overlays/ContextMenu';
 import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp, IconBranch, IconSearch, IconSync } from '../icons';
 import { goBack, goForward, useNav } from '../nav';
+import { fetchNow, openNewBranch, useGit } from '../gitActions';
 
 /** M20: Back / Forward through Go to Definition jumps. */
 function NavArrows() {
@@ -22,6 +23,7 @@ export function TitleBar() {
   const repo = useStore((s) => s.repo);
   const status = useStore((s) => s.status);
   const syncing = useStore((s) => s.syncing);
+  const fetching = useGit((g) => g.fetching);
   const { setOverlay, pull, push } = useStore.getState();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
@@ -86,6 +88,10 @@ export function TitleBar() {
       </button>
       <div className="tb-right" data-tauri-drag-region>
         {syncing && <span className="tb-busy" aria-label="Syncing"><IconSync spin /></span>}
+        <button className="tb-btn tb-fetch" disabled={fetching || !status?.hasCommits} onClick={() => void fetchNow()}
+          title="Fetch from remotes and update ahead/behind" aria-label={fetching ? 'Fetching' : 'Fetch'}>
+          <IconSync spin={fetching} /> Fetch
+        </button>
         <button className="tb-btn" disabled={!canSync || !published || syncing} onClick={() => void pull()}
           title={published ? `Pull from ${status?.upstream} (fast-forward only)` : 'No upstream to pull from'}>
           <IconArrowDown /> Pull{behind > 0 && <span className="num"> {behind}</span>}
@@ -103,6 +109,7 @@ export function TitleBar() {
           items={[
             { label: 'Copy Branch Name', run: () => void copyBranch(branch) },
             { label: 'Switch Branch…', run: () => setOverlay('branch') },
+            { label: 'Create Branch…', run: openNewBranch },
           ]}
         />
       )}

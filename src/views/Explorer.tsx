@@ -5,6 +5,7 @@ import { FileIcon, IconChevronRight, IconCollapseAll, IconNewFile, IconNewFolder
 import { gitColorVar, statusMap } from './git';
 import { ROW_HEIGHT, useWindow } from './useWindow';
 import { ContextMenu, type MenuItem } from '../overlays/ContextMenu';
+import { showHistory } from './historyState';
 import {
   commitEdit, copyPath, deleteEntry, duplicate, lowerBound, newEntry, reveal, startRename, validateName,
 } from './explorerOps';
@@ -236,6 +237,7 @@ export function Explorer() {
       { label: 'Copy Path', hint: '⌥⌘C', run: () => copyPath(path, false) },
       { label: 'Copy Relative Path', hint: '⌥⇧⌘C', run: () => copyPath(path, true) },
     ];
+    if (row && !row.dir && useStore.getState().repo?.git) items.push('sep', { label: 'Show File History', run: () => showHistory(path) });
     if (row) {
       items.push('sep',
         { label: 'Rename…', hint: '↵', run: () => startRename(path) },

@@ -4,11 +4,14 @@
   "description": "Default permissions for all Glance windows",
   "windows": [
     "main",
-    "w*"
+    "w*",
+    "settings"
   ],
   "permissions": [
     "core:event:default",
     "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "core:window:allow-set-theme",
     "core:window:allow-internal-toggle-maximize",
     "updater:allow-check",
     "updater:allow-download-and-install",

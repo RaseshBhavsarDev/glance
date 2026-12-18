@@ -11,6 +11,7 @@ pub mod pty;
 pub mod recent;
 pub mod repo;
 pub mod search;
+pub mod settings;
 pub mod types;
 pub mod watcher;
 

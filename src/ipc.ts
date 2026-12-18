@@ -101,7 +101,9 @@ export type MenuId =
   // M11
   | 'toggle-terminal' | 'new-terminal'
   // M9
-  | 'check-updates' | 'about';
+  | 'check-updates' | 'about'
+  // 1.0
+  | 'fetch' | 'view-history' | 'undo-last-commit' | 'new-branch';
 
 export interface WriteResult { hash: string }
 
@@ -177,7 +179,8 @@ export const api = {
   stage: (paths: string[]) => call<void>('stage', { paths }),
   unstage: (paths: string[]) => call<void>('unstage', { paths }),
   discard: (paths: string[]) => call<void>('discard', { paths }),
-  commit: (message: string, stageAll: boolean) => call<string>('commit', { message, stageAll }),
+  /** Quiet: the commit box shows errors itself (and offers the per-repo identity fix). */
+  commit: (message: string, stageAll: boolean, amend = false) => invoke<string>('commit', { message, stageAll, amend }),
   // ---- M18 Merge conflicts ----
   opAbort: () => call<void>('op_abort'),
   opContinue: () => call<string>('op_continue'),
@@ -224,12 +227,60 @@ export const api = {
   terminalKill: (id: number) => invoke<void>('terminal_kill', { id }),
   /** Ids (this window) whose foreground process isn't the shell. */
   terminalBusy: () => invoke<number[]>('terminal_busy'),
+
+  // ---- 1.0 ----
+  /** Newest first, paged. `path` = file history (follows renames). */
+  gitLog: (path: string | null, skip: number, limit: number) => call<CommitInfo[]>('git_log', { path, skip, limit }),
+  commitFiles: (sha: string) => call<Change[]>('commit_files', { sha }),
+  commitDiffSides: (sha: string, path: string, origPath: string | null) =>
+    call<DiffSides>('commit_diff_sides', { sha, path, origPath }),
+  /** Full message; `sha` may be "HEAD" (Amend prefill). */
+  commitMessage: (sha: string) => call<string>('commit_message', { sha }),
+  /** Soft reset: the commit's changes stay staged. Resolves to its message. */
+  undoLastCommit: () => call<string>('undo_last_commit'),
+  /** Hunk / line staging: write `content` as the index version of `path`. */
+  setIndexContent: (path: string, content: string) => call<void>('set_index_content', { path, content }),
+  branchCreate: (name: string, start: string | null, checkout: boolean) => call<void>('branch_create', { name, start, checkout }),
+  branchRename: (old: string, name: string) => call<void>('branch_rename', { old, new: name }),
+  /** Quiet: the caller asks before forcing an unmerged delete. */
+  branchDelete: (name: string, force: boolean) => invoke<void>('branch_delete', { name, force }),
+  /** Quiet: used on window focus too, where failures (offline) must not toast. */
+  fetch: () => invoke<string>('fetch'),
+  gitIdentity: () => invoke<Identity>('git_identity'),
+  /** Writes user.name / user.email to THIS repo's .git/config only. Never global. */
+  setRepoIdentity: (name: string, email: string) => call<void>('set_repo_identity', { name, email }),
+  settingsGet: () => invoke<Record<string, unknown>>('settings_get'),
+  /** Merge top-level keys (null removes). Every window gets `settings-changed`. */
+  settingsUpdate: (patch: Record<string, unknown>) => call<Record<string, unknown>>('settings_update', { patch }),
+  settingsOpenFile: () => call<void>('settings_open_file'),
+  openSettings: () => invoke<void>('open_settings_cmd'),
+  integrationsStatus: () => invoke<Integrations>('integrations_status'),
+  installCli: () => call<void>('install_cli'),
+  installFinderAction: () => call<void>('install_finder_action'),
+  /** Folder handed over by Finder / the `glance` command for this window (once), or null. */
+  takeOpenPath: () => invoke<string | null>('take_open_path'),
 };
+
+/** 1.0 history row. `time` is unix seconds; `refs` like "HEAD -> main", "origin/main", "tag: v1". */
+export interface CommitInfo {
+  sha: string; short: string; parents: string[]; author: string; email: string;
+  time: number; refs: string[]; subject: string;
+}
+/** What git will commit as in this repo; `scope` = 'local' | 'global' | 'system' | null. */
+export interface Identity { name: string | null; email: string | null; scope: string | null }
+export interface Integrations { cliInstalled: boolean; finderInstalled: boolean }
+/** Git's error for a missing user.name / user.email. */
+export const isMissingIdentity = (e: unknown) =>
+  /please tell me who you are|empty ident|unable to auto-detect email/i.test(errText(e));
 
 export const isConflict = (e: unknown) => errText(e).startsWith('CONFLICT:');
 
 export function onCloseRequested(fn: () => void): Promise<UnlistenFn> {
   return listenHere('close-requested', () => fn());
+}
+/** 1.0: a folder handed to this window by Finder / the `glance` command. */
+export function onOpenPath(fn: (path: string) => void): Promise<UnlistenFn> {
+  return listenHere<string>('open-path', (ev) => fn(ev.payload));
 }
 export function onQuitRequested(fn: () => void): Promise<UnlistenFn> {
   return listenHere('quit-requested', () => fn());

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useStore } from './store';
-import { onMenu, onRepoChanged, onWatchPaused } from './ipc';
+import { api, onMenu, onOpenPath, onRepoChanged, onWatchPaused } from './ipc';
+import { startSettingsBridge } from './settings/bridge';
 import { installKeybindings } from './keybindings';
 import { installEditing } from './editing';
+import { installFetchOnFocus } from './gitActions';
 import { ActivityBar } from './layout/ActivityBar';
 import { Sidebar } from './layout/Sidebar';
 import { EditorArea } from './layout/EditorArea';
@@ -34,6 +36,19 @@ export function App() {
   useEffect(() => installKeybindings(), []);
   useEffect(() => resetNav(), [repo?.root]);
   useEffect(() => installEditing(), []);
+  useEffect(() => installFetchOnFocus(), []);
+  useEffect(() => startSettingsBridge(), []);
+
+  // 1.0: a folder handed to this window by Finder / the `glance` command opens like a picked one.
+  useEffect(() => {
+    if (!('__TAURI_INTERNALS__' in window)) return;
+    let un: (() => void) | null = null;
+    let disposed = false;
+    const open = (p: string | null) => { if (p) void useStore.getState().openRepo(p); };
+    api.takeOpenPath().then(open).catch(() => {});
+    onOpenPath(open).then((u) => { if (disposed) u(); else un = u; }).catch(() => {});
+    return () => { disposed = true; un?.(); };
+  }, []);
 
   useEffect(() => {
     if (!('__TAURI_INTERNALS__' in window)) return;

@@ -1,9 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { agoShort, anyRecent, isLive, useNow } from '../live';
 import { useStore, basename, dirname, ls } from '../store';
-import { api, type Change, type LineStat } from '../ipc';
+import { api, errText, isMissingIdentity, type Change, type LineStat } from '../ipc';
+import { ContextMenu } from '../overlays/ContextMenu';
+import { loadIdentity, setAmend, undoLastCommit, useGit, type PendingCommit } from '../gitActions';
 import {
-  FileIcon, IconCheck, IconChevronRight, IconDiscard, IconGoToFile, IconMinus, IconPlus, IconRefresh,
+  FileIcon, IconCheck, IconChevronDown, IconChevronRight, IconDiscard, IconGoToFile, IconMinus, IconPlus, IconRefresh,
 } from '../icons';
 import { CODE_TITLE, gitColorVar } from './git';
 import { openChangeMenu, openMoreActions } from './stash';
@@ -112,40 +114,60 @@ async function confirmDiscard(changes: Change[]) {
   if (r === 'ok') await run(api.discard(changes.map((c) => c.path)));
 }
 
-async function doCommit() {
+/** Commit from the commit box. `push`: Commit & Push (⌘⇧↵). Resolves true when a commit was made. */
+async function doCommit(push = false): Promise<boolean> {
   const s = useStore.getState();
   const st = s.status;
   const message = s.commitMessage;
-  if (!st) return;
+  const amend = useGit.getState().amend && !!st?.hasCommits && !st?.op;
+  if (!st) return false;
   // M18: a rebase continues with each commit's own message.
   if (st.op?.kind === 'rebase') {
-    if (conflictPaths(st).length) { s.toast('Resolve the files with conflicts and stage them first.', 'info'); return; }
+    if (conflictPaths(st).length) { s.toast('Resolve the files with conflicts and stage them first.', 'info'); return false; }
     await continueRebase();
-    return;
+    return false;
   }
-  if (!message.trim()) { s.toast('Please provide a commit message.', 'info'); return; }
-  if (conflictPaths(st).length) { s.toast('Resolve the files with conflicts and stage them first.', 'info'); return; }
+  if (!message.trim()) { s.toast('Please provide a commit message.', 'info'); return false; }
+  if (conflictPaths(st).length) { s.toast('Resolve the files with conflicts and stage them first.', 'info'); return false; }
   let stageAll = false;
   // A merge may be committed with nothing staged (e.g. every conflict resolved to "current").
-  if (st.staged.length === 0 && !(st.op && st.unstaged.length === 0)) {
-    if (st.unstaged.length === 0) { s.toast('There are no changes to commit.', 'info'); return; }
+  // Amend may also have nothing staged (message only).
+  if (!amend && st.staged.length === 0 && !(st.op && st.unstaged.length === 0)) {
+    if (st.unstaged.length === 0) { s.toast('There are no changes to commit.', 'info'); return false; }
     if (ls.get(AUTO_STAGE_KEY) !== 'always') {
       const r = await s.ask({
         title: 'There are no staged changes to commit.',
         detail: 'Would you like to stage all your changes and commit them directly?',
         buttons: [{ id: 'cancel', label: 'Cancel' }, { id: 'always', label: 'Always' }, { id: 'yes', label: 'Yes', primary: true }],
       });
-      if (r !== 'yes' && r !== 'always') return;
+      if (r !== 'yes' && r !== 'always') return false;
       if (r === 'always') ls.set(AUTO_STAGE_KEY, 'always');
     }
     stageAll = true;
   }
+  return performCommit({ message, stageAll, amend, push });
+}
+
+/** Run the commit itself (also the retry after "Save for this repo & commit"). */
+async function performCommit(p: PendingCommit): Promise<boolean> {
+  const s = useStore.getState();
+  const op = s.status?.op ?? null;
+  let ok = false;
   try {
-    const oid = await api.commit(message, stageAll);
+    const oid = await api.commit(p.message, p.stageAll, p.amend);
+    ok = true;
+    useGit.setState({ amend: false, draft: '', needIdentity: null });
     s.setCommitMessage('');
-    s.toast(st.op ? `${OP_NOUN[st.op.kind]} committed (${oid})` : `Committed ${oid}`, st.op ? 'success' : 'info');
-  } catch { /* toasted */ }
+    if (!p.push) {
+      s.toast(op ? `${OP_NOUN[op.kind]} committed (${oid})` : p.amend ? `Amended ${oid}` : `Committed ${oid}`, op ? 'success' : 'info');
+    }
+  } catch (e) {
+    if (isMissingIdentity(e)) useGit.setState({ needIdentity: p });
+    else s.toast(errText(e), 'error');
+  }
   await s.refreshStatus();
+  if (ok && p.push) await useStore.getState().push();
+  return ok;
 }
 
 const CODE_LABEL: Record<Change['code'], string> = {
@@ -155,9 +177,13 @@ const CODE_LABEL: Record<Change['code'], string> = {
 /** Pinned commit box at the bottom of the Changes view. */
 function Composer() {
   const status = useStore((s) => s.status);
+  const root = useStore((s) => s.repo?.root);
   const message = useStore((s) => s.commitMessage);
   const setMessage = useStore((s) => s.setCommitMessage);
+  const amend = useGit((g) => g.amend);
+  const needIdentity = useGit((g) => g.needIdentity);
   const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   // Grow with wrapped text (not just newlines), up to ~8 lines, then scroll.
   useLayoutEffect(() => {
@@ -168,6 +194,11 @@ function Composer() {
     el.style.height = `${Math.min(Math.max(el.scrollHeight, 38), max)}px`;
     el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
   }, [message]);
+  // A new repo: fresh amend state, and re-read who commits here.
+  useEffect(() => {
+    useGit.setState({ amend: false, draft: '', needIdentity: null });
+    void loadIdentity();
+  }, [root]);
   const branch = status?.branch ?? status?.head ?? 'HEAD';
   const staged = status?.staged.length ?? 0;
   const total = new Set([...(status?.staged ?? []), ...(status?.unstaged ?? [])].map((c) => c.path)).size;
@@ -175,7 +206,9 @@ function Composer() {
   const op = status?.op ?? null;
   const conflicted = conflictPaths(status).length;
   const rebase = op?.kind === 'rebase';
-  const label = rebase ? 'Continue Rebase' : op ? `Commit ${OP_NOUN[op.kind]}`
+  const canAmend = !!status?.hasCommits && !op;
+  const amending = amend && canAmend;
+  const label = rebase ? 'Continue Rebase' : op ? `Commit ${OP_NOUN[op.kind]}` : amending ? 'Amend'
     : staged > 0 ? `Commit ${staged} file${staged === 1 ? '' : 's'}` : total > 0 ? `Commit all ${total}` : 'Commit';
   // Prefill git's prepared message (MERGE_MSG) once per operation, like VS Code.
   const filledFor = useRef<string | null>(null);
@@ -187,15 +220,25 @@ function Composer() {
     if (op?.message && !useStore.getState().commitMessage.trim()) setMessage(op.message);
   }, [opKey, op?.message, setMessage]);
 
-  const commit = async () => {
+  const commit = async (push = false) => {
     if (busy) return;
     setBusy(true);
-    try { await doCommit(); } finally { setBusy(false); }
+    try { await doCommit(push); } finally { setBusy(false); }
   };
+  const canCommit = !busy && conflicted === 0 && (total > 0 || !!op || amending);
 
   return (
     <div className="composer">
-      <label className="composer-label" htmlFor="commit-msg">Commit message <span className="dim">· on {branch}</span></label>
+      <div className="composer-head">
+        <label className="composer-label" htmlFor="commit-msg">Commit message <span className="dim">· on {branch}</span></label>
+        {!rebase && (
+          <label className={`amend-toggle${canAmend ? '' : ' disabled'}`} title={canAmend ? 'Rewrite the last commit with the staged changes and this message' : 'There is no commit to amend'}>
+            <input type="checkbox" role="switch" checked={amending} disabled={!canAmend} onChange={(e) => void setAmend(e.target.checked)} />
+            <span className="amend-switch" aria-hidden="true" />
+            Amend last commit
+          </label>
+        )}
+      </div>
       <textarea
         id="commit-msg"
         ref={boxRef}
@@ -207,23 +250,105 @@ function Composer() {
         spellCheck={false}
         onChange={(e) => setMessage(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void commit(); }
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            if (e.shiftKey && !rebase) { if (canCommit) void commit(true); } else void commit();
+          }
         }}
       />
+      {needIdentity && <IdentityForm pending={needIdentity} />}
       <div className="composer-row">
         <span className="dim num">
           {conflicted > 0 ? `${conflicted} unresolved` : `${staged} of ${total} staged`}
         </span>
-        <button
-          className="btn primary commit-btn"
-          disabled={busy || conflicted > 0 || (total === 0 && !op)}
-          title={conflicted > 0 ? 'Resolve the files with conflicts and stage them first' : undefined}
-          onClick={() => void commit()}
-        >
-          {label} {!rebase && <span className="kbd-hint">⌘↵</span>}
-        </button>
+        <span className="commit-split">
+          <button
+            className="btn primary commit-btn"
+            disabled={!canCommit}
+            title={conflicted > 0 ? 'Resolve the files with conflicts and stage them first' : undefined}
+            onClick={() => void commit()}
+          >
+            {label} {!rebase && <span className="kbd-hint">⌘↵</span>}
+          </button>
+          {!rebase && (
+            <button
+              className="btn primary commit-more"
+              aria-label="More commit actions"
+              title="More commit actions"
+              disabled={busy}
+              onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 200, y: r.bottom + 4 }); }}
+            ><IconChevronDown /></button>
+          )}
+        </span>
       </div>
+      {!rebase && <IdentityLine />}
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: amending ? 'Amend & Push' : 'Commit & Push', hint: '⌘⇧↵', disabled: !canCommit, run: () => void commit(true) },
+            'sep',
+            { label: amending ? 'Stop Amending' : 'Amend Last Commit', disabled: !canAmend, run: () => void setAmend(!amending) },
+            { label: 'Undo Last Commit', disabled: !status?.hasCommits || !!op, run: () => void undoLastCommit() },
+          ]}
+        />
+      )}
     </div>
+  );
+}
+
+const SCOPE_HINT: Record<string, string> = {
+  local: 'From this repository’s .git/config',
+  worktree: 'From this worktree’s Git config',
+  global: 'From your user Git config (~/.gitconfig or an includeIf)',
+  system: 'From the system Git config',
+};
+
+/** "Committing as Name <email>" — read-only; Glance never sets a global identity. */
+function IdentityLine() {
+  const id = useGit((g) => g.identity);
+  if (!id) return null;
+  if (!id.name || !id.email) {
+    return <div className="identity-line missing" title="Git will refuse to commit until this repository has a name and email.">No Git identity for this repo</div>;
+  }
+  const local = id.scope === 'local' || id.scope === 'worktree';
+  return (
+    <div className="identity-line" title={id.scope ? SCOPE_HINT[id.scope] ?? `From ${id.scope} Git config` : undefined}>
+      Committing as <span className="identity-name">{id.name}</span> &lt;{id.email}&gt;{local && <span className="identity-scope"> (repo)</span>}
+    </div>
+  );
+}
+
+/** Shown only after a commit failed for want of an identity. Writes this repo's .git/config, never the global one. */
+function IdentityForm({ pending }: { pending: PendingCommit }) {
+  const id = useGit((g) => g.identity);
+  const [name, setName] = useState(id?.name ?? '');
+  const [email, setEmail] = useState(id?.email ?? '');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!name.trim() || !email.trim()) { useStore.getState().toast('Please enter a name and an email.', 'info'); return; }
+    setBusy(true);
+    try {
+      await api.setRepoIdentity(name.trim(), email.trim());
+      await loadIdentity();
+      useGit.setState({ needIdentity: null });
+      await performCommit({ ...pending, message: useStore.getState().commitMessage || pending.message });
+    } catch { /* toasted */ } finally { setBusy(false); }
+  };
+  return (
+    <form className="identity-form" role="alert" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <div className="if-title">This repository has no name or email set</div>
+      <div className="if-sub">The commit didn’t go through. Add one for this repo.</div>
+      <label><span>Name</span><input className="if-input" value={name} placeholder="Name" autoFocus spellCheck={false} onChange={(e) => setName(e.target.value)} /></label>
+      <label><span>Email</span><input className="if-input" type="email" value={email} placeholder="name@example.com" spellCheck={false} onChange={(e) => setEmail(e.target.value)} /></label>
+      <div className="if-actions">
+        <button type="submit" className="btn primary" disabled={busy}>Save for this repo &amp; commit</button>
+        <button type="button" className="btn" onClick={() => useGit.setState({ needIdentity: null })}>Cancel</button>
+      </div>
+      <div className="if-note">Saved to this repo’s .git/config only. Your other repositories aren’t touched.</div>
+    </form>
   );
 }
 

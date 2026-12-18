@@ -79,6 +79,12 @@ impl AppState {
             .ok_or_else(|| "No repository is open.".to_string())
     }
 
+    /// 1.0: whether `label`'s window has a repository open (for Finder / CLI opens).
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) fn has_repo(&self, label: &str) -> bool {
+        self.repos.lock().map(|m| m.contains_key(label)).unwrap_or(true)
+    }
+
     /// Drop a closed window's repo (stops its watcher).
     pub fn forget(&self, label: &str) {
         if let Ok(mut m) = self.repos.lock() {
@@ -138,7 +144,7 @@ impl AppState {
 
 type R<T> = Result<T, String>;
 
-async fn blocking<T, F>(f: F) -> R<T>
+pub(crate) async fn blocking<T, F>(f: F) -> R<T>
 where
     T: Send + 'static,
     F: FnOnce() -> R<T> + Send + 'static,
@@ -428,9 +434,9 @@ pub async fn discard(window: WebviewWindow, state: State<'_, AppState>, paths: V
 }
 
 #[tauri::command]
-pub async fn commit(window: WebviewWindow, state: State<'_, AppState>, message: String, stage_all: bool) -> R<String> {
+pub async fn commit(window: WebviewWindow, state: State<'_, AppState>, message: String, stage_all: bool, amend: Option<bool>) -> R<String> {
     let root = state.root(&window)?;
-    blocking(move || ops::commit(&root, &message, stage_all)).await
+    blocking(move || ops::commit_with(&root, &message, stage_all, amend.unwrap_or(false))).await
 }
 
 /// M18: abort the merge / rebase / cherry-pick / revert in progress.
@@ -537,7 +543,7 @@ pub async fn open_in_terminal(window: WebviewWindow, state: State<'_, AppState>)
     .await
 }
 
-fn run_ok(cmd: &mut std::process::Command) -> bool {
+pub(crate) fn run_ok(cmd: &mut std::process::Command) -> bool {
     cmd.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

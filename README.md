@@ -29,13 +29,19 @@ Full guide: [raseshbhavsardev.github.io/glance/guide](https://raseshbhavsardev.g
 - **Line history**: who last changed the line you're on and when, shown after the line, with the full commit on hover. Uncommitted lines say so. Toggle with View › Line History
 - **Stash**, the same as in VS Code: set changes aside from the Changes ⋯ menu (Stash, Include Untracked, Stash Staged), or right-click a file › Stash File… to set aside just that one. Apply, pop, view or drop a stash from a list showing its message, branch and age
 - **Stage, unstage, discard** per file or all at once; discards always confirm and untracked files go to the Trash
+- **Stage part of a file**: hover a changed block in a diff to stage or unstage just that hunk, or select lines to stage only those
+- **History**: past commits as a simple list (`⌘⇧H`), each one opening to its files and diffs; **File history** for one file from its right-click menu
+- **Fix the last commit**: Amend, or Undo Last Commit (its changes stay staged). **Commit & Push** in one step with `⌘⇧↵`
+- **Committing as**: the commit box shows the name and email this repo will commit with. Glance never changes your global Git identity; if a repo has none, it offers to set one for that repo only
 - **Live refresh**: edits from any tool or the terminal show up on their own
 - **Merge conflicts**, the same as in VS Code: Accept Current, Incoming or Both, or Compare, above each conflict. Conflicted files get their own Merge Changes group, and a Merging box with Abort; Commit Merge (or Continue Rebase) finishes it
 - **Go to Definition**: hold `⌘` over a name and click (or press `F12`) to jump to where it's defined, in the same file or another one. Follows imports, offers a short list when there are several candidates, and `⌃-` / `⌃⇧-` (or the ← → arrows) take you back and forward. Search-based: no language server, nothing to install
 - **Change river**: a thin strip beside the file and diff views marks every change since the last commit (green added, blue changed, red removed, orange conflict). Click a mark to jump there, drag to scroll, hover for `+3 −1 · lines 35–37`
 - **Whole codebase**: file tree, quick open `⌘P`, search across files `⌘⇧F` (uses `git grep`). The file tree follows the file you have open, opening its folders and highlighting it, and shows git-ignored files like `.env` and `node_modules` dimmed
-- **Branches and sync** in the title bar: switch branch, pull (fast-forward only) and push with your own git, SSH keys and credentials
+- **Branches and sync** in the title bar: switch, create, rename and delete branches; fetch (also when you return to the window, at most once a minute), pull (fast-forward only) and push with your own git, SSH keys and credentials
 - **Light editing** for quick fixes, including inside a diff, with conflict checks when the AI edits the same file
+- **Settings window** (`⌘,`): theme, font size, word wrap, Line History, Auto Save, fetch and updates, saved in a plain `settings.json`
+- **Open from anywhere**: `glance .` in Terminal, or Finder › Quick Actions › Open in Glance (set up in Settings › General)
 - **Markdown preview** (`⌘⇧V`, Mermaid diagrams) and a **built-in terminal** (`` ⌃` ``) with your own shell
 - **Huge files and logs**: text files over 2 MB, like a 500 MB pm2 log, open in a read-only viewer in about a second, with memory staying flat however big the file is. Logs open at the newest line and follow new output live; search the whole file with match counts and scrollbar marks; log colours shown as colours
 - **Plain folders** work too, with one-click Initialize Git

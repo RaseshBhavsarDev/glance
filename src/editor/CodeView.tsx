@@ -13,6 +13,7 @@ import { BigFileView } from './BigFileView';
 import { flash, goToDefinition } from './goToDefinition';
 import { fileRiver, setRiverBase } from './changeRiver';
 import { api } from '../ipc';
+import { setting, useSettings } from '../settings';
 
 // Shared by all file views (a Compartment is only a key), so stored states can be re-mounted.
 const comps = makeCompartments();
@@ -20,6 +21,9 @@ const editFacets = (readOnly: boolean) => (readOnly ? readOnlyFacets() : []);
 // M14: View › Inline Blame (git repos only).
 const blameComp = new Compartment();
 const blameExt = (on: boolean) => (on && useStore.getState().repo?.git ? inlineBlame() : []);
+// 1.0 Settings › Editor › Word wrap.
+const wrapComp = new Compartment();
+const wrapExt = (on: boolean) => (on ? EditorView.lineWrapping : []);
 
 const cursorTracker = EditorView.updateListener.of((u) => {
   if (u.selectionSet || u.docChanged) {
@@ -47,6 +51,8 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
   const dark = useDarkMode();
   const readOnly = useStore((s) => s.readOnly);
   const blameOn = useStore((s) => s.inlineBlame);
+  const wordWrap = useSettings((s) => s.s.wordWrap);
+  const fontSize = useSettings((s) => s.s.fontSize);
   const lastVersion = useRef(tab.version);
   const lastReveal = useRef<number | null>(null);
 
@@ -83,6 +89,7 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
           c.theme.of(themeFor(dark)),
           c.lang.of([]),
           blameComp.of([]),
+          wrapComp.of(wrapExt(setting('wordWrap'))),
           mergeConflicts(),
           goToDefinition(tab.path),
           fileRiver(),
@@ -99,6 +106,7 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
     view.dispatch({ effects: [
       c.theme.reconfigure(themeFor(dark)), c.edit.reconfigure(editFacets(ro)),
       blameComp.reconfigure(blameExt(useStore.getState().inlineBlame)),
+      wrapComp.reconfigure(wrapExt(setting('wordWrap'))),
     ] });
     // The buffer may have been edited (dirty) elsewhere, e.g. in the working-tree diff.
     useStore.getState().markDirty(tab.path, isBufDirty(buf));
@@ -144,6 +152,14 @@ function TextView({ tab, text, hash }: { tab: Tab; text: string; hash: string })
   useEffect(() => {
     viewRef.current?.dispatch({ effects: blameComp.reconfigure(blameExt(blameOn)) });
   }, [blameOn]);
+
+  // Settings: word wrap, and re-measure after a code font size change (CSS variable).
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: wrapComp.reconfigure(wrapExt(wordWrap)) });
+  }, [wordWrap]);
+  useEffect(() => {
+    viewRef.current?.requestMeasure();
+  }, [fontSize]);
 
   // Live reload: replace the doc in place, preserving scroll. Unsaved edits are never replaced.
   useEffect(() => {

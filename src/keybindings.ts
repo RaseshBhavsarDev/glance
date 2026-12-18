@@ -8,6 +8,8 @@ import { newEntry } from './views/explorerOps';
 import { newTerminal, toggleTerminal } from './terminal/termState';
 import { goToDefinitionAtCursor } from './editor/goToDefinition';
 import { goBack, goForward } from './nav';
+import { fetchNow, openNewBranch, undoLastCommit } from './gitActions';
+import { showHistory } from './views/historyState';
 
 /** Hooks registered by the currently mounted DiffView. */
 export const diffNav: { next: (() => void) | null; prev: (() => void) | null } = { next: null, prev: null };
@@ -35,6 +37,7 @@ export function handleMenu(id: MenuId) {
       s.showView('scm');
       setTimeout(() => (document.querySelector('.commit-input') as HTMLTextAreaElement | null)?.focus(), 0);
       break;
+    case 'view-history': if (s.repo?.git) showHistory(null); break;
     case 'toggle-sidebar': s.toggleSidebar(); break;
     case 'close-tab': void requestCloseTab(); break;
     case 'prev-tab': s.cycleTab(-1); break;
@@ -62,6 +65,9 @@ export function handleMenu(id: MenuId) {
     case 'go-to-definition': goToDefinitionAtCursor(); break;
     case 'go-back': goBack(); break;
     case 'go-forward': goForward(); break;
+    case 'fetch': if (s.repo?.git) void fetchNow(); break;
+    case 'undo-last-commit': void undoLastCommit(); break;
+    case 'new-branch': openNewBranch(); break;
   }
 }
 
@@ -80,6 +86,7 @@ function fallbackKeys(e: KeyboardEvent) {
   else if (mod && e.shiftKey && k === 'e') id = 'view-explorer';
   else if (mod && e.shiftKey && k === 'f') id = 'view-search';
   else if (e.ctrlKey && e.shiftKey && k === 'g') id = 'view-scm';
+  else if (mod && e.shiftKey && k === 'h') id = 'view-history';
   else if (mod && !e.shiftKey && k === 'b') id = 'toggle-sidebar';
   else if (mod && !e.shiftKey && k === 'w') id = 'close-tab';
   else if (mod && e.shiftKey && (e.code === 'BracketLeft')) id = 'prev-tab';

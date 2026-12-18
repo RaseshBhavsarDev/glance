@@ -14,11 +14,23 @@ import { MdActions, withMarkdown } from '../editor/markdownMode';
 import { activeEditor, viewPaths } from '../editor/buffers';
 import { acceptAll, gotoConflict } from '../editor/mergeConflicts';
 import { saveAndStage } from '../views/merge';
+import { useStashUi } from '../views/stash';
+import { showHistory } from '../views/historyState';
 
 // The merge view is only needed once a diff is opened; keep it out of the startup bundle.
 const DiffView = lazy(() => import('../editor/DiffView').then((m) => ({ default: m.DiffView })));
 // M15 View Stash tab (header + every file's diff); also lazy.
 const StashView = lazy(() => import('../editor/StashView').then((m) => ({ default: m.StashView })));
+
+/** 1.0: tab right-click menu (rendered by the shared menu overlay in overlays/StashUi). */
+function openTabMenu(x: number, y: number, tab: Tab) {
+  const git = !!useStore.getState().repo?.git;
+  useStashUi.getState().set({ menu: { x, y, items: [
+    { label: 'Close', hint: '⌘W', run: () => void requestCloseTab(tab.id) },
+    'sep',
+    { label: 'Show File History', run: () => showHistory(tab.path), disabled: !git || tab.kind === 'stash' },
+  ] } });
+}
 
 function TabItem({ tab, active }: { tab: Tab; active: boolean }) {
   const { setActive, pinTab } = useStore.getState();
@@ -35,6 +47,7 @@ function TabItem({ tab, active }: { tab: Tab; active: boolean }) {
       onMouseDown={(e) => { if (e.button === 0) setActive(tab.id); }}
       onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(tab.id); } }}
       onDoubleClick={() => pinTab(tab.id)}
+      onContextMenu={(e) => { e.preventDefault(); openTabMenu(e.clientX, e.clientY, tab); }}
     >
       <FileIcon name={tab.path} />
       <span className="tab-label" style={code ? { color: gitColorVar(code) } : undefined}>{tabTitle(tab)}</span>
@@ -65,7 +78,7 @@ function EditorActions({ tab }: { tab: Tab }) {
   const editable = (tab.kind === 'file' && !large) || (tab.kind === 'diff' && !tab.staged);
   return (
     <div className="editor-actions">
-      {tab.kind === 'diff' && (
+      {(tab.kind === 'diff' || tab.kind === 'commit') && (
         <>
           <button className="icon-btn hb-icon" title="Previous Change (⇧F7)" aria-label="Previous Change" onClick={() => runDiffNav('prev')}><IconArrowUp /></button>
           <button className="icon-btn hb-icon" title="Next Change (F7)" aria-label="Next Change" onClick={() => runDiffNav('next')}><IconArrowDown /></button>
@@ -104,12 +117,13 @@ function FileHeader({ tab }: { tab: Tab }) {
   const stats = useStore((s) => s.lineStats);
   const at = useStore((s) => s.changedAt[tab.path]);
   const now = useNow(at != null && Date.now() - at < 3_600_000, 10_000);
-  const code = statusMap(status).get(tab.path);
+  const code = tab.kind === 'commit' ? undefined : statusMap(status).get(tab.path);
   const dir = dirname(tab.path);
   const staged = tab.kind === 'diff' ? tab.staged : !status?.unstaged.some((c) => c.path === tab.path);
   const st = code ? stats[`${staged ? 'i' : 'w'}:${tab.path}`] : undefined;
   const where = tab.kind === 'diff' ? (tab.staged ? 'staged' : 'working tree')
     : tab.kind === 'compare' ? 'on disk vs your edits'
+    : tab.kind === 'commit' ? `commit ${tab.commit?.short ?? ''} · ${tab.commit?.subject ?? ''} · read-only`
       : code ? (staged ? 'staged' : CODE_TITLE[code].toLowerCase()) : null;
   return (
     <div className="file-header">
@@ -174,7 +188,7 @@ export function PausedButton({ reason, onRetry }: { reason: string; onRetry: () 
 /** "File changed on disk" bar (save conflict, or disk change under unsaved edits). */
 function ConflictBar({ tab }: { tab: Tab }) {
   const c = useStore((s) => s.conflicts[tab.path]);
-  if (!c || tab.kind === 'compare' || (tab.kind === 'diff' && tab.staged)) return null;
+  if (!c || tab.kind === 'compare' || tab.kind === 'commit' || (tab.kind === 'diff' && tab.staged)) return null;
   const { openCompare } = useStore.getState();
   return (
     <div className="conflict-bar" role="alert">

@@ -1,19 +1,21 @@
 import { create } from 'zustand';
+import { setSettings } from './settings';
 import {
   api, ignore, setErrorHandler,
   type Change, type DiffSides, type ReadResult, type RecentRepo, type RepoInfo,
   type LineStat, type Ignored, type DirListing, type SearchOpts, type SearchResult, type StashEntry, type Status,
+  type CommitInfo,
 } from './ipc';
 import {
   clearBuffers, dropBuf, getBuf, isBufDirty, isPathDirty, renameBufs, syncBuf, tabStates,
 } from './editor/buffers';
 
-export type SidebarView = 'explorer' | 'search' | 'scm';
+export type SidebarView = 'explorer' | 'search' | 'scm' | 'history';
 export type DiffMode = 'split' | 'unified';
 
 export interface Tab {
   id: string;
-  kind: 'file' | 'diff' | 'compare' | 'stash'; // compare (M10): file on disk vs unsaved buffer, read-only; stash (M15): View Stash
+  kind: 'file' | 'diff' | 'compare' | 'stash' | 'commit'; // commit (1.0): one file of a commit, read-only; compare (M10): file on disk vs unsaved buffer, read-only; stash (M15): View Stash
   path: string;
   staged: boolean;
   origPath: string | null;
@@ -35,6 +37,7 @@ export interface Tab {
   dirty: boolean;               // M10: the tab's buffer has unsaved changes (never evicted while true)
   stash?: StashEntry;           // M15 stash tabs: which stash (path is `stash:<sha>`)
   stashFiles?: Change[] | null; // M15 stash tabs: its files (heavy, evicted like content)
+  commit?: CommitInfo;          // 1.0 commit tabs: which commit (first parent ↔ commit)
 }
 
 /** Tabs whose text can be edited and saved: file tabs and working-tree (unstaged) diff tabs. */
@@ -65,6 +68,7 @@ export const tabLoaders: Partial<Record<string, TabLoader>> = {
   file: async (t) => ({ content: await api.readFile(t.path) }),
   diff: async (t) => ({ diff: await api.diffSides(t.path, t.staged, t.origPath) }),
   stash: async (t) => ({ stashFiles: await api.stashShow(t.stash!.sha) }),
+  commit: async (t) => ({ diff: await api.commitDiffSides(t.commit!.sha, t.path, t.origPath) }),
   compare: async (t) => ({
     diff: {
       original: await api.readFile(t.path),
@@ -109,6 +113,7 @@ export function dirname(p: string) { const i = p.lastIndexOf('/'); return i < 0 
 export function tabTitle(t: Tab) {
   const n = basename(t.path);
   if (t.kind === 'compare') return `${n} (On Disk ↔ Yours)`;
+  if (t.kind === 'commit') return `${n} (${t.commit?.short ?? ''})`;
   if (t.kind === 'stash') {
     const m = /^(?:WIP on|On) ([^:]*): (.*)$/s.exec(t.stash?.message ?? '');
     return m ? `Stash (${m[1]}): ${m[2]}` : `Stash: ${t.stash?.message ?? ''}`;
@@ -183,6 +188,8 @@ interface State {
   openDiff(change: Change, staged: boolean, preview?: boolean): void;
   /** M15: View Stash (read-only tab with every file of the stash). */
   openStash(entry: StashEntry): void;
+  /** 1.0 History: one file of a commit as a read-only diff tab. */
+  openCommitFile(commit: CommitInfo, change: Change, preview?: boolean): void;
   loadTab(id: string): Promise<void>;
   reloadTabs(paths: string[], gitChanged: boolean): void;
   closeTab(id?: string | null): void;
@@ -492,6 +499,10 @@ export const useStore = create<State>()((set, get) => {
       const t = newTab('stash', `stash:${entry.sha}`, false, null, false);
       placeTab({ ...t, id: t.path, stash: entry });
     },
+    openCommitFile(commit, change, preview = true) {
+      const t = newTab('commit', change.path, false, change.origPath, preview);
+      placeTab({ ...t, id: `commit:${commit.sha}:${change.path}`, commit });
+    },
     async loadTab(id) {
       const tab = get().tabs.find((t) => t.id === id);
       if (!tab) return;
@@ -686,7 +697,7 @@ export const useStore = create<State>()((set, get) => {
     },
     toggleInlineBlame() {
       const v = !get().inlineBlame;
-      ls.set('glance.inlineBlame', v ? '1' : '0');
+      void setSettings({ lineHistory: v }).catch(() => {});
       set({ inlineBlame: v, ...(v ? {} : { blameText: null }) });
     },
     setBlameText(t) { if (get().blameText !== t) set({ blameText: t }); },
@@ -697,7 +708,7 @@ export const useStore = create<State>()((set, get) => {
     },
     toggleAutoSave() {
       const v = !get().autoSave;
-      ls.set('glance.autoSave', v ? '1' : '0');
+      void setSettings({ autoSave: v }).catch(() => {});
       set({ autoSave: v });
     },
     markDirty(path, dirty) {

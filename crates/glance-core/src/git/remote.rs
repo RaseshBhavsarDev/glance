@@ -24,3 +24,12 @@ pub fn push(root: &Path) -> Result<String, String> {
     let s = cmd.network().run_combined()?;
     Ok(if s.is_empty() { "Pushed.".into() } else { s })
 }
+
+/// 1.0: `git fetch --prune` of every remote, so ahead/behind counts are true. No prompts.
+pub fn fetch(root: &Path) -> Result<String, String> {
+    let has_remote = git(root).arg("remote").run_string().map(|s| !s.trim().is_empty()).unwrap_or(false);
+    if !has_remote {
+        return Ok(String::new());
+    }
+    git(root).args(["fetch", "--all", "--prune", "--quiet"]).network().run_combined()
+}

@@ -1,6 +1,8 @@
 pub mod blame;
 pub mod branch;
 pub mod diff;
+pub mod history;
+pub mod identity;
 pub mod numstat;
 pub mod op;
 pub mod ops;

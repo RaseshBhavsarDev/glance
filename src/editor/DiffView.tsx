@@ -14,6 +14,7 @@ import { EditorMessage, formatSize } from './Message';
 import { diffNav, runDiffNav } from '../keybindings';
 import { goToDefinition } from './goToDefinition';
 import { changeRiver, marksFromChunks } from './changeRiver';
+import { StageActions } from './StageActions';
 
 function textOf(r: ReadResult): string | null {
   if (r.kind === 'text') return r.content;
@@ -73,6 +74,11 @@ function Merge({ tab, diff, a, b, mode }: { tab: Tab; diff: DiffSides; a: string
   const bufferBacked = tab.kind === 'diff' && !tab.staged && diff.modified.kind === 'text';
   const editable = bufferBacked && !readOnly;
   const latest = useRef({ version: tab.version, a, b, bufferBacked, path: tab.path });
+  // 1.0 hunk/line staging: working-tree and index diffs only (not compare/commit/stash), and not
+  // while conflicted or while the working-tree buffer has unsaved edits.
+  const stagePing = useRef<() => void>(() => {});
+  const conflicted = useStore((s) => !!s.status?.unstaged.some((c) => c.path === tab.path && c.code === '!'));
+  const canStage = tab.kind === 'diff' && !conflicted && !tab.dirty;
   latest.current = { version: tab.version, a, b, bufferBacked, path: tab.path };
 
   /** Apply the latest loaded content to the live views (the merge view re-diffs by itself). */
@@ -111,10 +117,11 @@ function Merge({ tab, diff, a, b, mode }: { tab: Tab; diff: DiffSides; a: string
     languageFor(tab.path).then((lang) => {
       if (!alive) return;
       const defA = goToDefinition(tab.origPath ?? tab.path), defB = goToDefinition(tab.path);
-      const base: Extension[] = [readOnlyViewer({ activeLine: false }), themeFor(dark), chunkKeys, lang ?? [], defA];
+      const stageListen = EditorView.updateListener.of(() => stagePing.current());
+      const base: Extension[] = [readOnlyViewer({ activeLine: false }), themeFor(dark), chunkKeys, stageListen, lang ?? [], defA];
       const bExt: Extension[] = bufferBacked
         ? [viewer({ activeLine: false }), editingSupport(), editable ? [] : readOnlyFacets(), themeFor(dark),
-          chunkKeys, lang ?? [], editTracker, focusTracker, defB]
+          chunkKeys, stageListen, lang ?? [], editTracker, focusTracker, defB]
         : [...base.slice(0, -1), defB];
       if (mode === 'split') {
         // M21 change river on the right side; the split view scrolls its outer element.
@@ -186,5 +193,12 @@ function Merge({ tab, diff, a, b, mode }: { tab: Tab; diff: DiffSides; a: string
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(refresh, [tab.version, a, b, bufferBacked, tab.path]);
 
-  return <div className={`cm-host diff-host diff-${mode}`} ref={host} />;
+  return (
+    <>
+      <div className={`cm-host diff-host diff-${mode}`} ref={host} />
+      {canStage && (
+        <StageActions host={host} views={() => views.current} ping={stagePing} path={tab.path} diff={diff} staged={tab.staged} />
+      )}
+    </>
+  );
 }

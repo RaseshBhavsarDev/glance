@@ -261,3 +261,27 @@ pub struct DirListing {
     pub dirs: Vec<String>,
     pub files: Vec<String>,
 }
+
+/// 1.0 history: one commit in `git log`. `time` is unix seconds (author date).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitInfo {
+    pub sha: String,
+    pub short: String,
+    pub parents: Vec<String>,
+    pub author: String,
+    pub email: String,
+    pub time: i64,
+    /// Decorations like "HEAD -> main", "origin/main", "tag: v1".
+    pub refs: Vec<String>,
+    pub subject: String,
+}
+
+/// 1.0 "Committing as": what git will use in this repo. `scope` = local / global / system.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Identity {
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub scope: Option<String>,
+}

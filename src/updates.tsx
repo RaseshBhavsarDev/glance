@@ -3,6 +3,7 @@
 // GitHub Releases, and it can be switched off in the update sheet.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import appIcon from '../src-tauri/icons/128x128@2x.png';
+import { setSettings, useSettings } from './settings';
 
 export interface UpdateInfo {
   version: string;
@@ -15,7 +16,6 @@ export interface UpdateInfo {
 const DAY = 86_400_000;
 const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const K = {
-  auto: 'glance.update.autoCheck',
   last: 'glance.update.lastCheck',
   snooze: 'glance.update.snoozedUntil',
   skip: 'glance.update.skippedVersion',
@@ -74,8 +74,23 @@ async function checkForUpdate(): Promise<UpdateInfo | null> {
   };
 }
 
+/**
+ * 1.0 Settings › Updates › Check Now (Settings window). Returns the newer version or null.
+ * A find is announced to the main windows (storage event), which show their update banner.
+ */
+export async function checkForUpdateFromSettings(): Promise<string | null> {
+  const u = await checkForUpdate();
+  LS.set(K.last, Date.now());
+  if (u) {
+    try { localStorage.removeItem(K.snooze); localStorage.removeItem(K.skip); } catch { /* ignore */ }
+    LS.set(K.found, `${u.version}@${Date.now()}`);
+  }
+  return u ? u.version : null;
+}
+
 export function useUpdater() {
-  const [autoCheck, setAutoCheckState] = useState<boolean>(() => LS.get(K.auto, true));
+  // 1.0: lives in settings.json (Settings › Updates); shared by all windows.
+  const autoCheck = useSettings((s) => s.s.autoCheckUpdates);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [snoozedUntil, setSnoozedUntil] = useState<number>(() => LS.get(K.snooze, 0));
   const [sheet, setSheet] = useState<'update' | 'uptodate' | 'error' | null>(null);
@@ -83,10 +98,7 @@ export function useUpdater() {
   const [checking, setChecking] = useState(false);
   const busy = useRef(false);
 
-  const setAutoCheck = (v: boolean) => {
-    LS.set(K.auto, v);
-    setAutoCheckState(v);
-  };
+  const setAutoCheck = (v: boolean) => { void setSettings({ autoCheckUpdates: v }).catch(() => {}); };
 
   /** manual = from the menu: always report back, ignore "skip this version". */
   const runCheck = useCallback(async (manual: boolean) => {
@@ -129,7 +141,6 @@ export function useUpdater() {
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === K.snooze) setSnoozedUntil(LS.get(K.snooze, 0));
-      if (e.key === K.auto) setAutoCheckState(LS.get(K.auto, true));
       if (e.key === K.skip) setUpdate((u) => (u && u.version === LS.get<string | null>(K.skip, null) ? null : u));
       if (e.key === K.found && e.newValue) void runCheck(false);
     };
